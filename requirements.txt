@@ -1,0 +1,7 @@
+# python 3.10.12
+torch
+torchvision
+matplotlib
+jsonfile
+opencv-python
+open3d
