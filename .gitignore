@@ -1,3 +1,4 @@
 datasets/
 OpenCOOD/
 view_tool/outf/
+__pycache__/
