@@ -1,7 +1,8 @@
-# python 3.10.12
+# python 3.12.5
 torch
 torchvision
 matplotlib
 jsonfile
 opencv-python
 open3d
+shapely
