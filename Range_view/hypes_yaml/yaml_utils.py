@@ -45,7 +45,6 @@ def load_yaml(file, opt=None):
     param = yaml.load(stream, Loader=loader)
     if "yaml_parser" in param:
         param = eval(param["yaml_parser"])(param)
-
     return param
 
 
@@ -227,6 +226,22 @@ def load_bev_params(param):
     param["model"]["args"]["geometry_param"] = geometry_param
     return param
 
+def load_rv_params(param):
+    """
+    Load rv related geometry parameters s.t. fov, resolutions, input
+    shape, target shape etc.
+
+    Parameters
+    ----------
+    param : dict
+        Original loaded parameter dictionary.
+
+    Returns
+    -------
+    param : dict
+        Modified parameter dictionary with new attribute `geometry_param`.
+    """
+    return param
 
 def save_yaml(data, save_name):
     """

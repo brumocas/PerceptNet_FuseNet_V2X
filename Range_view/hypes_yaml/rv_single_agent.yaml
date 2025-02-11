@@ -1,0 +1,18 @@
+name: rv_single_agent
+root_dir: "../datasets/OPV2V/train"
+validate_dir: "../datasets/OPV2V/validate"
+
+yaml_parser: "load_rv_params"
+
+# preprocess-related
+preprocess:
+  # options: RVPreprocessor
+  core_method: 'RVPreprocessor'
+  args:
+    fov_up: 2 # LiDAR Upper field of view limit in degrees
+    fov_down: -24.9 # LiDAR Lower field of view limit in degrees
+    azimuth_resolution: 0.36 # LiDAR Azimuth angle resolution in degrees
+    height: 64 # Height of the range image (number of LiDAR channels)
+    
+  # lidar range for each individual cav.
+  cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1]
