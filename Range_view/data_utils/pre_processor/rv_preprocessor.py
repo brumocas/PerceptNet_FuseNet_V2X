@@ -11,7 +11,6 @@ import cv2
 from utils.pcd_utils import *
 from data_utils.pre_processor.base_preprocessor import \
     BasePreprocessor
-
 from scipy.interpolate import griddata
 
 class RVPreprocessor(BasePreprocessor):
