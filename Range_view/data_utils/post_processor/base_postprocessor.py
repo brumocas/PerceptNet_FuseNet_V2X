@@ -119,21 +119,24 @@ class BasePostprocessor(object):
         object_ids : list
             Length is number of bbx in current sample.
         """
-        from data_utils.datasets import GT_RANGE
-
-        tmp_object_dict = {}
-        for cav_content in cav_contents:
-            tmp_object_dict.update(cav_content['params']['vehicles'])
+        # TODO: Hard coded
+        GT_RANGE = [-140.8, -40, -3, 140.8, 40, 1]
+        
+        #tmp_object_dict = {}
+        #for cav_content in cav_contents:
+        #    tmp_object_dict.update(cav_content['params']['vehicles'])
 
         output_dict = {}
-        filter_range = self.params['anchor_args']['cav_lidar_range'] \
-            if self.train else GT_RANGE
+        #filter_range = self.params['anchor_args']['cav_lidar_range'] \
+        #    if self.train else GT_RANGE
+        filter_range = GT_RANGE
 
-        box_utils.project_world_objects(tmp_object_dict,
+        box_utils.project_world_objects(cav_contents['params']['vehicles'],
                                         output_dict,
                                         reference_lidar_pose,
                                         filter_range,
-                                        self.params['order'])
+                                        'hwl')
+                                        #self.params['order'])
 
         object_np = np.zeros((self.params['max_num'], 7))
         mask = np.zeros(self.params['max_num'])

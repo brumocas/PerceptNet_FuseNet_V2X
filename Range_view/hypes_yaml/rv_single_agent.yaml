@@ -16,3 +16,12 @@ preprocess:
     
   # lidar range for each individual cav.
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1]
+
+# postprocess-related
+postprocess:
+  # options: RVPostprocessor
+  core_method: 'RVPostprocessor'
+  anchor_args:
+    cav_lidar_range: *cav_lidar
+  order: 'hwl' # hwl or lwh
+  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
