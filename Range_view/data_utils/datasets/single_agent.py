@@ -24,7 +24,7 @@ from utils.transformation_utils import x1_to_x2
 
 class SingleAgentDataset(basedataset.BaseDataset):
     """
-    This dataset is used for Single Agent, where is only used the Ego vehicle for the detections
+    This dataset is used for Single Agent perception under Range-View (RV) projections, where is only used the Ego vehicle for the detections.
     """
     def __init__(self, params, visualize, train=True):
         super(SingleAgentDataset, self).__init__(params, visualize, train)
@@ -54,27 +54,18 @@ class SingleAgentDataset(basedataset.BaseDataset):
         object_stack = []
         object_id_stack = []
 
-        # loop over all CAVs to process information
+        # Process Ego information
         for cav_id, selected_cav_base in base_data_dict.items():
-            # check if the cav is within the communication range with ego
-            distance = \
-                math.sqrt((selected_cav_base['params']['lidar_pose'][0] -
-                           ego_lidar_pose[0]) ** 2 + (
-                                  selected_cav_base['params'][
-                                      'lidar_pose'][1] - ego_lidar_pose[
-                                      1]) ** 2)
-            if distance > self.params['max_distance_to_ego']:
-                continue
-                
-            selected_cav_processed = self.get_item_single_car(
-                selected_cav_base,
-                ego_lidar_pose)
-            # all these lidar and object coordinates are projected to ego
-            # already.
-            projected_lidar_stack.append(
-                selected_cav_processed['projected_lidar'])
-            object_stack.append(selected_cav_processed['object_bbx_center'])
-            object_id_stack += selected_cav_processed['object_ids']
+            if cav_id == ego_id:                
+                selected_cav_processed = self.get_item_single_car(
+                    selected_cav_base,
+                    ego_lidar_pose)
+                # all these lidar and object coordinates are projected to ego
+                # already.
+                projected_lidar_stack.append(
+                    selected_cav_processed['projected_lidar'])
+                object_stack.append(selected_cav_processed['object_bbx_center'])
+                object_id_stack += selected_cav_processed['object_ids']
 
         # exclude all repetitive objects
         unique_indices = \
@@ -91,7 +82,7 @@ class SingleAgentDataset(basedataset.BaseDataset):
 
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
-        
+
         """ TODO: Study and include in the model
         # data augmentation
         projected_lidar_stack, object_bbx_center, mask = \
@@ -141,10 +132,6 @@ class SingleAgentDataset(basedataset.BaseDataset):
              'processed_lidar': lidar_dict,
              'label_dict': label_dict})
         """
-
-        if self.visualize:
-            processed_data_dict['ego'].update({'origin_lidar':
-                                                   projected_lidar_stack})
 
         return processed_data_dict
 
