@@ -13,25 +13,23 @@ import torch
 
 import data_utils.datasets
 from utils import box_utils
-from post_processor import build_postprocessor
+from post_processor.rv_postprocessor import RVPostprocessor
 from data_utils.datasets import basedataset
-from data_utils.pre_processor import build_preprocessor
+from data_utils.pre_processor.rv_preprocessor import RVPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
 from utils.transformation_utils import x1_to_x2
 
 
-class EarlyFusionDataset(basedataset.BaseDataset):
+class SingleAgentDataset(basedataset.BaseDataset):
     """
-    This dataset is used for early fusion, where each CAV transmit the raw
-    point cloud to the ego vehicle.
+    This dataset is used for Single Agent, where is only used the Ego vehicle for the detections
     """
     def __init__(self, params, visualize, train=True):
-        super(EarlyFusionDataset, self).__init__(params, visualize, train)
-        self.pre_processor = build_preprocessor(params['preprocess'],
-                                                train)
-        self.post_processor = build_postprocessor(params['postprocess'], train)
+        super(SingleAgentDataset, self).__init__(params, visualize, train)
+        self.postprocessor = RVPostprocessor(postprocessor_params=self.params['postprocess'], train=self.train)
+        self.preprocessor = RVPreprocessor(preprocess_params=self.params['preprocess'], train=self.train)
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -65,9 +63,9 @@ class EarlyFusionDataset(basedataset.BaseDataset):
                                   selected_cav_base['params'][
                                       'lidar_pose'][1] - ego_lidar_pose[
                                       1]) ** 2)
-            if distance > opencood.data_utils.datasets.COM_RANGE:
+            if distance > self.params['max_distance_to_ego']:
                 continue
-
+                
             selected_cav_processed = self.get_item_single_car(
                 selected_cav_base,
                 ego_lidar_pose)
@@ -93,10 +91,12 @@ class EarlyFusionDataset(basedataset.BaseDataset):
 
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
-
+        
+        """ TODO: Study and include in the model
         # data augmentation
         projected_lidar_stack, object_bbx_center, mask = \
             self.augment(projected_lidar_stack, object_bbx_center, mask)
+        """
 
         # we do lidar filtering in the stacked lidar
         projected_lidar_stack = mask_points_by_range(projected_lidar_stack,
@@ -118,9 +118,11 @@ class EarlyFusionDataset(basedataset.BaseDataset):
         object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
         unique_indices = list(np.array(unique_indices)[range_mask])
 
+        """ TODO: Study and include in the model
         # pre-process the lidar to voxel/bev/downsampled lidar
         lidar_dict = self.pre_processor.preprocess(projected_lidar_stack)
 
+        
         # generate the anchor boxes
         anchor_box = self.post_processor.generate_anchor_box()
 
@@ -138,6 +140,7 @@ class EarlyFusionDataset(basedataset.BaseDataset):
              'anchor_box': anchor_box,
              'processed_lidar': lidar_dict,
              'label_dict': label_dict})
+        """
 
         if self.visualize:
             processed_data_dict['ego'].update({'origin_lidar':
@@ -170,8 +173,7 @@ class EarlyFusionDataset(basedataset.BaseDataset):
 
         # retrieve objects under ego coordinates
         object_bbx_center, object_bbx_mask, object_ids = \
-            self.post_processor.generate_object_center([selected_cav_base],
-                                                       ego_pose)
+            self.postprocessor.generate_object_center(selected_cav_base, ego_pose)
 
         # filter lidar
         lidar_np = selected_cav_base['lidar_np']
@@ -189,95 +191,3 @@ class EarlyFusionDataset(basedataset.BaseDataset):
              'projected_lidar': lidar_np})
 
         return selected_cav_processed
-
-    def collate_batch_test(self, batch):
-        """
-        Customized collate function for pytorch dataloader during testing
-        for late fusion datas   et.
-
-        Parameters
-        ----------
-        batch : dict
-
-        Returns
-        -------
-        batch : dict
-            Reformatted batch.
-        """
-        # currently, we only support batch size of 1 during testing
-        assert len(batch) <= 1, "Batch size 1 is required during testing!"
-        batch = batch[0]
-
-        output_dict = {}
-
-        for cav_id, cav_content in batch.items():
-            output_dict.update({cav_id: {}})
-            # shape: (1, max_num, 7)
-            object_bbx_center = \
-                torch.from_numpy(np.array([cav_content['object_bbx_center']]))
-            object_bbx_mask = \
-                torch.from_numpy(np.array([cav_content['object_bbx_mask']]))
-            object_ids = cav_content['object_ids']
-
-            # the anchor box is the same for all bounding boxes usually, thus
-            # we don't need the batch dimension.
-            if cav_content['anchor_box'] is not None:
-                output_dict[cav_id].update({'anchor_box':
-                    torch.from_numpy(np.array(
-                        cav_content[
-                            'anchor_box']))})
-            if self.visualize:
-                origin_lidar = [cav_content['origin_lidar']]
-
-            # processed lidar dictionary
-            processed_lidar_torch_dict = \
-                self.pre_processor.collate_batch(
-                    [cav_content['processed_lidar']])
-            # label dictionary
-            label_torch_dict = \
-                self.post_processor.collate_batch([cav_content['label_dict']])
-
-            # save the transformation matrix (4, 4) to ego vehicle
-            transformation_matrix_torch = \
-                torch.from_numpy(np.identity(4)).float()
-
-            output_dict[cav_id].update({'object_bbx_center': object_bbx_center,
-                                        'object_bbx_mask': object_bbx_mask,
-                                        'processed_lidar': processed_lidar_torch_dict,
-                                        'label_dict': label_torch_dict,
-                                        'object_ids': object_ids,
-                                        'transformation_matrix': transformation_matrix_torch})
-
-            if self.visualize:
-                origin_lidar = \
-                    np.array(
-                        downsample_lidar_minimum(pcd_np_list=origin_lidar))
-                origin_lidar = torch.from_numpy(origin_lidar)
-                output_dict[cav_id].update({'origin_lidar': origin_lidar})
-
-        return output_dict
-
-    def post_process(self, data_dict, output_dict):
-        """
-        Process the outputs of the model to 2D/3D bounding box.
-
-        Parameters
-        ----------
-        data_dict : dict
-            The dictionary containing the origin input data of model.
-
-        output_dict :dict
-            The dictionary containing the output of the model.
-
-        Returns
-        -------
-        pred_box_tensor : torch.Tensor
-            The tensor of prediction bounding box after NMS.
-        gt_box_tensor : torch.Tensor
-            The tensor of gt bounding box.
-        """
-        pred_box_tensor, pred_score = \
-            self.post_processor.post_process(data_dict, output_dict)
-        gt_box_tensor = self.post_processor.generate_gt_bbx(data_dict)
-
-        return pred_box_tensor, pred_score, gt_box_tensor

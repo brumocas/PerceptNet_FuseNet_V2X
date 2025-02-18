@@ -4,6 +4,9 @@ validate_dir: "../datasets/OPV2V/validate"
 
 yaml_parser: "load_rv_params"
 
+# Only consider CAVs within a certain distance to Ego
+max_distance_to_ego: 70 # Default is 70m in OPV2V
+
 # preprocess-related
 preprocess:
   # options: RVPreprocessor
@@ -12,7 +15,9 @@ preprocess:
     fov_up: 2 # LiDAR Upper field of view limit in degrees
     fov_down: -24.9 # LiDAR Lower field of view limit in degrees
     azimuth_resolution: 0.36 # LiDAR Azimuth angle resolution in degrees
+    #azimuth_resolution: 1 # LiDAR Azimuth angle resolution in degrees
     height: 64 # Height of the range image (number of LiDAR channels)
+  order: 'hwl' # hwl or lwh
     
   # lidar range for each individual cav.
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1]
@@ -21,7 +26,6 @@ preprocess:
 postprocess:
   # options: RVPostprocessor
   core_method: 'RVPostprocessor'
-  anchor_args:
-    cav_lidar_range: *cav_lidar
+  cav_lidar_range: *cav_lidar
   order: 'hwl' # hwl or lwh
   max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch

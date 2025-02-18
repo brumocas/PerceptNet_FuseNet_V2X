@@ -477,7 +477,7 @@ def project_world_objects(object_dict,
         # project the 8 corners to world coordinate
         bbx_lidar = np.dot(object2lidar, bbx).T
         bbx_lidar = np.expand_dims(bbx_lidar[:, :3], 0)
-        bbx_lidar = corner_to_center(bbx_lidar, order=order)
+        bbx_lidar = corner_to_center(bbx_lidar, order=order)    
         bbx_lidar = mask_boxes_outside_range_numpy(bbx_lidar,
                                                    lidar_range,
                                                    order)

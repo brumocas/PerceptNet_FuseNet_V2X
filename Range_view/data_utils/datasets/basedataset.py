@@ -45,14 +45,14 @@ class BaseDataset(Dataset):
         The list to record each scenario's data length. This is used to
         retrieve the correct index during training.
 
-    pre_processor : opencood.pre_processor
+    pre_processor : pre_processor
         Used to preprocess the raw data.
 
-    post_processor : opencood.post_processor
+    post_processor : post_processor
         Used to generate training labels and convert the model outputs to
         bbx formats.
 
-    data_augmentor : opencood.data_augmentor
+    data_augmentor : data_augmentor
         Used to augment data.
 
     """
@@ -356,7 +356,10 @@ class BaseDataset(Dataset):
         time_delay : int
             The time delay quantization.
         """
-        # there is not time delay for ego vehicle
+        # TODO: Attention ... (There is no general time delay)
+        if True:
+            return 0
+        # there is not time delay for ego vehicle 
         if ego_flag:
             return 0
         # time delay real mode
@@ -502,27 +505,6 @@ class BaseDataset(Dataset):
                                     timestamp + '_camera3.png')
         return [camera0_file, camera1_file, camera2_file, camera3_file]
 
-    def project_points_to_bev_map(self, points, ratio=0.1):
-        """
-        Project points to BEV occupancy map with default ratio=0.1.
-
-        Parameters
-        ----------
-        points : np.ndarray
-            (N, 3) / (N, 4)
-
-        ratio : float
-            Discretization parameters. Default is 0.1.
-
-        Returns
-        -------
-        bev_map : np.ndarray
-            BEV occupancy map including projected points
-            with shape (img_row, img_col).
-
-        """
-        return self.pre_processor.project_points_to_bev_map(points, ratio)
-
     def augment(self, lidar_np, object_bbx_center, object_bbx_mask):
         """
         Given the raw point cloud, augment by flipping and rotation.
@@ -604,6 +586,7 @@ class BaseDataset(Dataset):
 
         return output_dict
 
+    # TODO: RVPostprocessor needs to be implemented
     def visualize_result(self, pred_box_tensor,
                          gt_tensor,
                          pcd,

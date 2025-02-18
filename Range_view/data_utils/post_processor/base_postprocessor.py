@@ -3,7 +3,7 @@
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
 """
-Template for AnchorGenerator
+Template for Bounding Box Generator
 """
 
 import numpy as np
@@ -14,25 +14,18 @@ from utils import box_utils
 
 class BasePostprocessor(object):
     """
-    Template for Anchor generator.
+    Template for Bounding Box generator.
 
     Parameters
     ----------
-    anchor_params : dict
-        The dictionary containing all anchor-related parameters.
+    post_process_params : dict
+        The dictionary containing all post processor parameters.
     train : bool
         Indicate train or test mode.
-
-    Attributes
-    ----------
-    bbx_dict : dictionary
-        Contain all objects information across the cav, key: id, value: bbx
-        coordinates (1, 7)
     """
 
-    def __init__(self, anchor_params, train=True):
-        self.params = anchor_params
-        self.bbx_dict = {}
+    def __init__(self, postprocessor_params, train=True):
+        self.params = postprocessor_params
         self.train = train
 
     def generate_anchor_box(self):
@@ -40,60 +33,8 @@ class BasePostprocessor(object):
         return None
 
     def generate_label(self, *argv):
+        # needs to be overloaded
         return None
-
-    def generate_gt_bbx(self, data_dict):
-        """
-        The base postprocessor will generate 3d groundtruth bounding box.
-
-        Parameters
-        ----------
-        data_dict : dict
-            The dictionary containing the origin input data of model.
-
-        Returns
-        -------
-        gt_box3d_tensor : torch.Tensor
-            The groundtruth bounding box tensor, shape (N, 8, 3).
-        """
-        gt_box3d_list = []
-        # used to avoid repetitive bounding box
-        object_id_list = []
-
-        for cav_id, cav_content in data_dict.items():
-            # used to project gt bounding box to ego space
-            transformation_matrix = cav_content['transformation_matrix']
-
-            object_bbx_center = cav_content['object_bbx_center']
-            object_bbx_mask = cav_content['object_bbx_mask']
-            object_ids = cav_content['object_ids']
-            object_bbx_center = object_bbx_center[object_bbx_mask == 1]
-
-            # convert center to corner
-            object_bbx_corner = \
-                box_utils.boxes_to_corners_3d(object_bbx_center,
-                                              self.params['order'])
-            projected_object_bbx_corner = \
-                box_utils.project_box3d(object_bbx_corner.float(),
-                                        transformation_matrix)
-            gt_box3d_list.append(projected_object_bbx_corner)
-
-            # append the corresponding ids
-            object_id_list += object_ids
-
-        # gt bbx 3d
-        gt_box3d_list = torch.vstack(gt_box3d_list)
-        # some of the bbx may be repetitive, use the id list to filter
-        gt_box3d_selected_indices = \
-            [object_id_list.index(x) for x in set(object_id_list)]
-        gt_box3d_tensor = gt_box3d_list[gt_box3d_selected_indices]
-
-        # filter the gt_box to make sure all bbx are in the range
-        mask = \
-            box_utils.get_mask_for_boxes_within_range_torch(gt_box3d_tensor)
-        gt_box3d_tensor = gt_box3d_tensor[mask, :, :]
-
-        return gt_box3d_tensor
 
     def generate_object_center(self,
                                cav_contents,
@@ -119,24 +60,16 @@ class BasePostprocessor(object):
         object_ids : list
             Length is number of bbx in current sample.
         """
-        # TODO: Hard coded
-        GT_RANGE = [-140.8, -40, -3, 140.8, 40, 1]
-        
-        #tmp_object_dict = {}
-        #for cav_content in cav_contents:
-        #    tmp_object_dict.update(cav_content['params']['vehicles'])
 
-        output_dict = {}
-        #filter_range = self.params['anchor_args']['cav_lidar_range'] \
-        #    if self.train else GT_RANGE
+        GT_RANGE =  self.params['cav_lidar_range']
         filter_range = GT_RANGE
-
+        output_dict = {}
+        
         box_utils.project_world_objects(cav_contents['params']['vehicles'],
                                         output_dict,
                                         reference_lidar_pose,
                                         filter_range,
-                                        'hwl')
-                                        #self.params['order'])
+                                        self.params['order'])
 
         object_np = np.zeros((self.params['max_num'], 7))
         mask = np.zeros(self.params['max_num'])
