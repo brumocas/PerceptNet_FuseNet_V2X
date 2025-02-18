@@ -4,23 +4,24 @@
 """
 Dataset class for single agent
 """
+
 import random
 import math
-from collections import OrderedDict
-
 import numpy as np
 import torch
+import cv2
 
-import data_utils.datasets
+from collections import OrderedDict
 from utils import box_utils
-from post_processor.rv_postprocessor import RVPostprocessor
+from data_utils.post_processor.rv_postprocessor import RVPostprocessor
 from data_utils.datasets import basedataset
 from data_utils.pre_processor.rv_preprocessor import RVPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
 from utils.transformation_utils import x1_to_x2
-
+from hypes_yaml.yaml_utils import *
+from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class SingleAgentDataset(basedataset.BaseDataset):
     """
@@ -28,8 +29,8 @@ class SingleAgentDataset(basedataset.BaseDataset):
     """
     def __init__(self, params, visualize, train=True):
         super(SingleAgentDataset, self).__init__(params, visualize, train)
-        self.postprocessor = RVPostprocessor(postprocessor_params=self.params['postprocess'], train=self.train)
-        self.preprocessor = RVPreprocessor(preprocess_params=self.params['preprocess'], train=self.train)
+        self.pre_processor = RVPreprocessor(preprocess_params=params['preprocess'], train=train)
+        self.post_processor = RVPostprocessor(postprocessor_params=params['postprocess'], train=train)
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -46,7 +47,8 @@ class SingleAgentDataset(basedataset.BaseDataset):
                 ego_id = cav_id
                 ego_lidar_pose = cav_content['params']['lidar_pose']
                 break
-
+        
+        # Assert if ego vehicle was found
         assert ego_id != -1
         assert len(ego_lidar_pose) > 0
 
@@ -56,12 +58,12 @@ class SingleAgentDataset(basedataset.BaseDataset):
 
         # Process Ego information
         for cav_id, selected_cav_base in base_data_dict.items():
+            # Single Agent, only use ego info
             if cav_id == ego_id:                
                 selected_cav_processed = self.get_item_single_car(
                     selected_cav_base,
                     ego_lidar_pose)
                 # all these lidar and object coordinates are projected to ego
-                # already.
                 projected_lidar_stack.append(
                     selected_cav_processed['projected_lidar'])
                 object_stack.append(selected_cav_processed['object_bbx_center'])
@@ -83,8 +85,8 @@ class SingleAgentDataset(basedataset.BaseDataset):
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
-        """ TODO: Study and include in the model
         # data augmentation
+        """
         projected_lidar_stack, object_bbx_center, mask = \
             self.augment(projected_lidar_stack, object_bbx_center, mask)
         """
@@ -109,29 +111,25 @@ class SingleAgentDataset(basedataset.BaseDataset):
         object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
         unique_indices = list(np.array(unique_indices)[range_mask])
 
-        """ TODO: Study and include in the model
-        # pre-process the lidar to voxel/bev/downsampled lidar
-        lidar_dict = self.pre_processor.preprocess(projected_lidar_stack)
+        # Project 3D LiDAR data to 2D Range-View (RV) image
+        self.pre_processor.process(projected_lidar_stack)
 
-        
-        # generate the anchor boxes
-        anchor_box = self.post_processor.generate_anchor_box()
+        # Interpolate 2D Range-View (RV) image
+        if self.pre_processor.params['interpolate']:
+            self.pre_processor.interpolate()
 
-        # generate targets label
-        label_dict = \
-            self.post_processor.generate_label(
-                gt_box_center=object_bbx_center,
-                anchors=anchor_box,
-                mask=mask)
+        # Project 3D Objects data to 2D Range-View (RV) image
+        self.post_processor.project_labels(object_stack, object_id_stack, ego_id)
 
+        # Shift pcd and lables
+        shift = np.pi/2
+        self.pre_processor.shift(shift)
+        self.post_processor.shift_labels(shift)
+
+        # Return Scene Range-View (RV) data
         processed_data_dict['ego'].update(
-            {'object_bbx_center': object_bbx_center,
-             'object_bbx_mask': mask,
-             'object_ids': [object_id_stack[i] for i in unique_indices],
-             'anchor_box': anchor_box,
-             'processed_lidar': lidar_dict,
-             'label_dict': label_dict})
-        """
+            {'rv_dict': self.pre_processor.input,
+             'label_dict': self.post_processor.labels})
 
         return processed_data_dict
 
@@ -160,7 +158,7 @@ class SingleAgentDataset(basedataset.BaseDataset):
 
         # retrieve objects under ego coordinates
         object_bbx_center, object_bbx_mask, object_ids = \
-            self.postprocessor.generate_object_center(selected_cav_base, ego_pose)
+            self.post_processor.generate_object_center(selected_cav_base, ego_pose)
 
         # filter lidar
         lidar_np = selected_cav_base['lidar_np']

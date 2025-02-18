@@ -28,22 +28,22 @@ class RVPostprocessor(BasePostprocessor):
 
     def project_labels(self, object_stack, object_id_stack, ego_id):
         """
-        Projects 3D object bounding boxes to a normalized 2D Range-View (RV) image.
+        Projects 3D object bounding boxes to a normalized 2D Range-View (RV) image, 
+        correctly handling azimuth singularities.
 
         Parameters:
         - object_stack: List of detected object bounding boxes (N, 7), 
-                         where each bbox is either (x, y, z, l, w, h, yaw) or (x, y, z, h, w, l, yaw).
+                        where each bbox is either (x, y, z, l, w, h, yaw) or (x, y, z, h, w, l, yaw).
         - object_id_stack: (N, 1) List of object IDs corresponding to the bounding boxes.
         - ego_id: (String) Ego vehicle ID.
 
         Updates:
-        - self.labels: Fills the labels list with the scene GT
+        - self.labels: Stores the normalized 2D bounding boxes.
         """
 
         # Remove Ego vehicle detections if available
         object_stack, object_id_stack = self.process_labels(object_stack, object_id_stack, ego_id)
         
-        # Project
         rv_bboxes = []
         for obj_id, obj in zip(object_id_stack.flatten(), object_stack):
             if self.order == 'lwh':
@@ -71,9 +71,15 @@ class RVPostprocessor(BasePostprocessor):
             row_indices = np.clip(row_indices, 0, self.height - 1)
             col_indices = np.clip(col_indices, 0, self.width - 1)
 
-            # Compute 2D bounding box from projected 3D bounding box
-            x_min, x_max = col_indices.min(), col_indices.max()
-            y_min, y_max = row_indices.min(), row_indices.max()
+            # Handle azimuth wrap-around correctly
+            x_min, x_max = self.circular_min_max(col_indices, self.width)
+            y_min, y_max = row_indices.min(), row_indices.max()  # No wrap-around in y direction
+
+            # Handle exchange min and max in circular calculation
+            if x_max < x_min:
+                temp = x_max
+                x_max = x_min
+                x_min = temp
 
             # Normalize the bounding box coordinates
             x_min_norm = x_min / self.width
@@ -85,6 +91,18 @@ class RVPostprocessor(BasePostprocessor):
 
         # Save normalized projected 3D Bboxes
         self.labels = rv_bboxes
+
+
+    def circular_min_max(self, values, max_value):
+        """Computes min and max correctly in a circular space."""
+        sorted_values = np.sort(values)
+        gaps = np.diff(sorted_values, append=sorted_values[0] + max_value)
+
+        # If the largest gap is larger than half the space, the bounding box wraps around
+        split_idx = np.argmax(gaps)
+        if gaps[split_idx] > max_value / 2:
+            return sorted_values[(split_idx + 1) % len(sorted_values)], sorted_values[split_idx]
+        return sorted_values.min(), sorted_values.max()
 
 
     def process_labels(self, object_stack, object_id_stack, ego_id):
@@ -229,6 +247,4 @@ class RVPostprocessor(BasePostprocessor):
             # Apply the colormap
             intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
 
-        return range_image, intensity_image
-    
 # TODO: Postprocess data after model inference

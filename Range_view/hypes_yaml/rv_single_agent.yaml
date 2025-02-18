@@ -14,7 +14,7 @@ max_distance_to_ego: 70 # Default is 70m in OPV2V
 preprocess:
   # options: RVPreprocessor
   core_method: 'RVPreprocessor'
-  interpolate: False
+  interpolate: True
   args:
     fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
     fov_down: &fov_down -24.9 # LiDAR Lower field of view limit in degrees

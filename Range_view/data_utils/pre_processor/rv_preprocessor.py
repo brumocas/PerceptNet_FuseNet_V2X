@@ -155,10 +155,12 @@ class RVPreprocessor(BasePreprocessor):
             interpolated_values = griddata(known_points, known_values, missing_points, method='linear')
 
             # Handle NaNs (if large gaps exist) by falling back to nearest neighbor interpolation
+            """ 
             if np.isnan(interpolated_values).any():
                 fallback_values = griddata(known_points, known_values, missing_points, method='nearest')
                 interpolated_values = np.where(np.isnan(interpolated_values), fallback_values, interpolated_values)
-
+            """
+            
             # Fill in the missing values (modify the original array in place)
             range_image[missing_mask] = interpolated_values
 
