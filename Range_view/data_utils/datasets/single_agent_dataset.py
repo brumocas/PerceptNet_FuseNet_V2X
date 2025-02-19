@@ -183,40 +183,48 @@ class SingleAgentDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for batching Range-View (RV) data and labels in a PyTorch DataLoader.
+        Custom collate function for batching Range-View (RV) data and labels.
 
-        Parameters
-        ----------
-        batch : list of dicts
-            Each dictionary contains:
-            - 'rv_dict': Range-View input data.
-            - 'label_dict': Corresponding ground truth labels.
+        Parameters:
+        - batch: List of dataset samples.
 
-        Returns
-        -------
-        batch_dict : dict
-            A dictionary containing batched RV inputs and labels.
+        Returns:
+        - output_dict: Dictionary with batched data.
         """
         output_dict = {'ego': {}}
-
-        # Lists to hold batched data
+        
         rv_list = []
         label_list = []
 
         for sample in batch:
             ego_data = sample['ego']
-            rv_list.append(ego_data['rv_dict'])      # Extract RV input data
-            label_list.append(ego_data['label_dict'])  # Extract ground truth labels
+            rv_list.append(ego_data['rv_dict'])
+            label_list.append(ego_data['label_dict'])
 
-        # Convert lists into batched tensors (assume rv_dict is a NumPy array or tensor)
+        # Convert rv_list into a tensor
         rv_batch = torch.from_numpy(np.array(rv_list)) if isinstance(rv_list[0], np.ndarray) else torch.stack(rv_list)
-        label_batch = torch.from_numpy(np.array(label_list)) if isinstance(label_list[0], np.ndarray) else torch.stack(label_list)
+
+        # Ensure label_list elements are converted to tensors correctly
+        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
+            # Convert all labels into tensors
+            label_list = [torch.tensor(np.array(lbl), dtype=torch.float32) for lbl in label_list]
+
+        # Stack labels only if they have the same shape, else pad them
+        try:
+            label_batch = torch.stack(label_list)
+        except RuntimeError:
+            # Labels have varying sizes; pad to the max size in the batch
+            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
+            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
+            for i, lbl in enumerate(label_list):
+                slices = tuple(slice(0, s) for s in lbl.shape)
+                label_batch[i][slices] = lbl  # Copy data into the padded tensor
 
         # Store batched data in output dictionary
         output_dict['ego'].update({'rv_dict': rv_batch, 'label_dict': label_batch})
 
         return output_dict
-    
+
 
     def visualize(self, idx, outf):
         """
