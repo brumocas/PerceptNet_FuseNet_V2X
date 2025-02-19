@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar to RV
+Convert 3D lidar data to Range-View (RV) image
 """
 
 import numpy as np
@@ -26,6 +26,7 @@ class RVPreprocessor(BasePreprocessor):
         self.order = self.params['order']
         self.inclination_angles = np.linspace(np.radians(self.fov_up), np.radians(self.fov_down), self.height) # Compute inclination angles for range-view bins
         self.input = None
+        
         
     def process(self, pcd_points):
         """
@@ -178,6 +179,7 @@ class RVPreprocessor(BasePreprocessor):
         Returns:
         - image: A numpy array representing the range-view map.
         """
+        
         # Normalize range values to [0, resolution] for grayscale or colormap mapping
         range_image = cv2.normalize(self.input[0], None, 0, resolution, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
         # Normalize range values to [0, resolution] for grayscale or colormap mapping

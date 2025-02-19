@@ -57,11 +57,9 @@ class BaseDataset(Dataset):
 
     """
 
-    def __init__(self, params, visualize, train=True):
+    def __init__(self, params, train=True):
         self.params = params
-        self.visualize = visualize
         self.train = train
-
         self.pre_processor = None
         self.post_processor = None
         self.data_augmentor = DataAugmentor(params['data_augment'],
@@ -187,14 +185,17 @@ class BaseDataset(Dataset):
                 else:
                     self.scenario_database[i][cav_id]['ego'] = False
                     
+
     def __len__(self):
         return self.len_record[-1]
+
 
     def __getitem__(self, idx):
         """
         Abstract method, needs to be define by the children class.
         """
         pass
+
 
     def retrieve_base_data(self, idx, cur_ego_pose_flag=True):
         """
@@ -262,6 +263,7 @@ class BaseDataset(Dataset):
                 pcd_utils.pcd_to_np(cav_content[timestamp_key_delay]['lidar'])
         return data
 
+
     @staticmethod
     def extract_timestamps(yaml_files):
         """
@@ -286,6 +288,7 @@ class BaseDataset(Dataset):
             timestamps.append(timestamp)
 
         return timestamps
+
 
     @staticmethod
     def return_timestamp_key(scenario_database, timestamp_index):
@@ -312,6 +315,7 @@ class BaseDataset(Dataset):
         timestamp_key = list(timestamp_keys.items())[timestamp_index][0]
 
         return timestamp_key
+
 
     def calc_dist_to_ego(self, scenario_database, timestamp_key):
         """
@@ -341,6 +345,7 @@ class BaseDataset(Dataset):
             scenario_database.update({cav_id: cav_content})
 
         return ego_cav_content
+
 
     def time_delay_calculation(self, ego_flag):
         """
@@ -378,6 +383,7 @@ class BaseDataset(Dataset):
         time_delay = time_delay // 100
         return time_delay if self.async_flag else 0
 
+
     def add_loc_noise(self, pose, xyz_std, ryp_std):
         """
         Add localization noise to the pose.
@@ -403,6 +409,7 @@ class BaseDataset(Dataset):
                       pose[4] + ryp_std[1],
                       pose[5]]
         return noise_pose
+
 
     def reform_param(self, cav_content, ego_content, timestamp_cur,
                      timestamp_delay, cur_ego_pose_flag):
@@ -477,6 +484,7 @@ class BaseDataset(Dataset):
 
         return delay_params
 
+
     @staticmethod
     def load_camera_files(cav_path, timestamp):
         """
@@ -505,6 +513,7 @@ class BaseDataset(Dataset):
                                     timestamp + '_camera3.png')
         return [camera0_file, camera1_file, camera2_file, camera3_file]
 
+
     def augment(self, lidar_np, object_bbx_center, object_bbx_mask):
         """
         Given the raw point cloud, augment by flipping and rotation.
@@ -530,73 +539,3 @@ class BaseDataset(Dataset):
         object_bbx_mask = tmp_dict['object_bbx_mask']
 
         return lidar_np, object_bbx_center, object_bbx_mask
-
-    def collate_batch_train(self, batch):
-        """
-        Customized collate function for pytorch dataloader during training
-        for early and late fusion dataset.
-
-        Parameters
-        ----------
-        batch : dict
-
-        Returns
-        -------
-        batch : dict
-            Reformatted batch.
-        """
-        # during training, we only care about ego.
-        output_dict = {'ego': {}}
-
-        object_bbx_center = []
-        object_bbx_mask = []
-        processed_lidar_list = []
-        label_dict_list = []
-
-        if self.visualize:
-            origin_lidar = []
-
-        for i in range(len(batch)):
-            ego_dict = batch[i]['ego']
-            object_bbx_center.append(ego_dict['object_bbx_center'])
-            object_bbx_mask.append(ego_dict['object_bbx_mask'])
-            processed_lidar_list.append(ego_dict['processed_lidar'])
-            label_dict_list.append(ego_dict['label_dict'])
-
-            if self.visualize:
-                origin_lidar.append(ego_dict['origin_lidar'])
-
-        # convert to numpy, (B, max_num, 7)
-        object_bbx_center = torch.from_numpy(np.array(object_bbx_center))
-        object_bbx_mask = torch.from_numpy(np.array(object_bbx_mask))
-
-        processed_lidar_torch_dict = \
-            self.pre_processor.collate_batch(processed_lidar_list)
-        label_torch_dict = \
-            self.post_processor.collate_batch(label_dict_list)
-        output_dict['ego'].update({'object_bbx_center': object_bbx_center,
-                                   'object_bbx_mask': object_bbx_mask,
-                                   'processed_lidar': processed_lidar_torch_dict,
-                                   'label_dict': label_torch_dict})
-        if self.visualize:
-            origin_lidar = \
-                np.array(downsample_lidar_minimum(pcd_np_list=origin_lidar))
-            origin_lidar = torch.from_numpy(origin_lidar)
-            output_dict['ego'].update({'origin_lidar': origin_lidar})
-
-        return output_dict
-
-    # TODO: RVPostprocessor needs to be implemented
-    def visualize_result(self, pred_box_tensor,
-                         gt_tensor,
-                         pcd,
-                         show_vis,
-                         save_path,
-                         dataset=None):
-        # visualize the model output
-        self.post_processor.visualize(pred_box_tensor,
-                                      gt_tensor,
-                                      pcd,
-                                      show_vis,
-                                      save_path,
-                                      dataset=dataset)

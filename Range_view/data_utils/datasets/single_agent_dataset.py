@@ -11,6 +11,7 @@ import numpy as np
 import torch
 import cv2
 
+from torch.utils.data import DataLoader
 from collections import OrderedDict
 from utils import box_utils
 from data_utils.post_processor.rv_postprocessor import RVPostprocessor
@@ -27,10 +28,11 @@ class SingleAgentDataset(basedataset.BaseDataset):
     """
     This dataset is used for Single Agent perception under Range-View (RV) projections, where is only used the Ego vehicle for the detections.
     """
-    def __init__(self, params, visualize, train=True):
-        super(SingleAgentDataset, self).__init__(params, visualize, train)
+    def __init__(self, params, train=True):
+        super(SingleAgentDataset, self).__init__(params, train)
         self.pre_processor = RVPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = RVPostprocessor(postprocessor_params=params['postprocess'], train=train)
+
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -133,6 +135,7 @@ class SingleAgentDataset(basedataset.BaseDataset):
 
         return processed_data_dict
 
+
     def get_item_single_car(self, selected_cav_base, ego_pose):
         """
         Project the lidar and bbx to ego space first, and then do clipping.
@@ -176,3 +179,167 @@ class SingleAgentDataset(basedataset.BaseDataset):
              'projected_lidar': lidar_np})
 
         return selected_cav_processed
+    
+
+    def collate_batch(self, batch):
+        """
+        Custom collate function for batching Range-View (RV) data and labels in a PyTorch DataLoader.
+
+        Parameters
+        ----------
+        batch : list of dicts
+            Each dictionary contains:
+            - 'rv_dict': Range-View input data.
+            - 'label_dict': Corresponding ground truth labels.
+
+        Returns
+        -------
+        batch_dict : dict
+            A dictionary containing batched RV inputs and labels.
+        """
+        output_dict = {'ego': {}}
+
+        # Lists to hold batched data
+        rv_list = []
+        label_list = []
+
+        for sample in batch:
+            ego_data = sample['ego']
+            rv_list.append(ego_data['rv_dict'])      # Extract RV input data
+            label_list.append(ego_data['label_dict'])  # Extract ground truth labels
+
+        # Convert lists into batched tensors (assume rv_dict is a NumPy array or tensor)
+        rv_batch = torch.from_numpy(np.array(rv_list)) if isinstance(rv_list[0], np.ndarray) else torch.stack(rv_list)
+        label_batch = torch.from_numpy(np.array(label_list)) if isinstance(label_list[0], np.ndarray) else torch.stack(label_list)
+
+        # Store batched data in output dictionary
+        output_dict['ego'].update({'rv_dict': rv_batch, 'label_dict': label_batch})
+
+        return output_dict
+    
+
+    def visualize(self, idx, outf):
+        """
+        Visualizes the Range-View (RV) input and labels from a given dataset index.
+
+        Parameters:
+        - idx: Index of the dataset sample.
+        - outf: Output folder to save visualization results.
+
+        Saves:
+        - Range image in 'outf/range/scene{idx}.png'.
+        - Intensity image in 'outf/intensity/scene{idx}.png'.
+        - Label image in 'outf/labels/scene{idx}.png' (if applicable).
+        """
+
+        # Retrieve the Range-View input and labels
+        ego_data = self.__getitem__(idx)['ego']
+        rv_input = ego_data['rv_dict']
+        rv_labels = ego_data['label_dict']
+
+        # Generate visual representations
+        range_img, intensity_img = self.view_map(rv_input=rv_input, colormap='VIRIDIS', resolution=511)
+
+        # Define output filenames
+        name = f"scene_{idx}"
+
+        # Ensure the subdirectories exist
+        os.makedirs(os.path.join(outf, "range"), exist_ok=True)
+        os.makedirs(os.path.join(outf, "intensity"), exist_ok=True)
+        os.makedirs(os.path.join(outf, "labels"), exist_ok=True)
+
+        # Save range and intensity images
+        cv2.imwrite(os.path.join(outf, f"range/{name}.png"), range_img)
+        cv2.imwrite(os.path.join(outf, f"intensity/{name}.png"), intensity_img)
+
+        # Visualize and save labels
+        range_labels = self.view_labels(rv_labels, rv_input[0])
+
+        if isinstance(range_labels, np.ndarray):
+            cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), range_labels)
+
+    
+    @staticmethod
+    def view_map(rv_input=None, colormap=None, resolution=255):
+        """
+        Convert a range-view (2D numpy array) to a map-like image using OpenCV.
+    
+        Parameters:
+        - rv_input: A 2D numpy array of shape (height, width) representing the range-view.
+        - colormap: Optional colormap to apply. If None, a grayscale image is returned.
+
+        Returns:
+        - image: A numpy array representing the range-view map.
+        """
+        
+        # Normalize range values to [0, resolution] for grayscale or colormap mapping
+        range_image = cv2.normalize(rv_input[0], None, 0, resolution, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+        # Normalize range values to [0, resolution] for grayscale or colormap mapping
+        intensity_image = cv2.normalize(rv_input[1], None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+
+        if colormap is None:
+            # Create a grayscale image
+            range_image = range_image
+            intensity_image = intensity_image
+        elif colormap=="VIRIDIS":
+            # Apply the colormap
+            range_image = cv2.applyColorMap(range_image, cv2.COLORMAP_VIRIDIS)
+            # Apply the colormap
+            intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
+
+        return range_image, intensity_image
+    
+
+    def view_labels(self, rv_labels, base_image=None):
+        """
+        Visualize 2D bounding boxes in the Range-View (RV) image.
+
+        Parameters:
+        - base_image: Optional 2D/3D base image (e.g., range/intensity view). If None, a black background is used.
+
+        Returns:
+        - labeled_image: The visualization with object bounding boxes.
+        """
+        
+        # Get params
+        height = self.pre_processor.params['args']['height']
+        azimuth_resolution = self.pre_processor.params['args']['azimuth_resolution']
+        width = int(np.floor(360/azimuth_resolution))
+        
+        # --- Initialize Background Image ---
+        if base_image is None:
+            labeled_image = np.zeros((height, width, 3), dtype=np.uint8)  # Black background
+        else:
+            # Normalize range values to [0, resolution] for grayscale or colormap mapping
+            base_image = cv2.normalize(base_image, None, 0, 511, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+            # Ensure base_image is uint8
+            base_image = base_image.astype(np.uint8)
+
+            # Convert grayscale to RGB if needed
+            if len(base_image.shape) == 2:
+                base_image = cv2.cvtColor(base_image, cv2.COLOR_GRAY2BGR)
+
+            labeled_image = base_image.copy()
+
+        # --- Draw Bounding Boxes & Labels ---
+        for obj_id, x_min, y_min, x_max, y_max in rv_labels:
+            # Adjust label to the image
+            # Convert normalized coordinates to pixel values
+            x_min = int(x_min * width)
+            x_max = int(x_max * width)
+            y_min = int(y_min * height)
+            y_max = int(y_max * height)
+
+            # Check if the bounding box is too far horizontally
+            if (x_max - x_min) > (width / 2):
+                # Split into two rectangles
+                # Rectangle 1: From x_min to the left border
+                cv2.rectangle(labeled_image, (0, y_min), (x_min, y_max), (0, 255, 0), 1)  # Left part (Green box)
+                
+                # Rectangle 2: From x_max to the right border
+                cv2.rectangle(labeled_image, (x_max, y_min), (width, y_max), (0, 255, 0), 1)  # Right part (Green box)
+            else:
+                # Draw the original bounding box if not too wide
+                cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
+
+        return labeled_image

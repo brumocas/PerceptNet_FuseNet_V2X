@@ -2,7 +2,7 @@ name: rv_single_agent
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
 
-
+# yaml parser to use
 yaml_parser: "load_rv_params"
 
 

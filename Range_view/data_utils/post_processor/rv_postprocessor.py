@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Template for Bounding Box Generator
+Range-View (RV) postprocessor
 """
 
 import cv2
@@ -219,32 +219,5 @@ class RVPostprocessor(BasePostprocessor):
                 cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
 
         return labeled_image
-
-
-    def view_map(self, colormap=None, resolution=255):
-        """
-        Convert a range-view (2D numpy array) to a map-like image using OpenCV.
-
-        Parameters:
-        - range_view: A 2D numpy array of shape (height, width) representing the range-view.
-        - colormap: Optional colormap to apply. If None, a grayscale image is returned.
-
-        Returns:
-        - image: A numpy array representing the range-view map.
-        """
-        # Normalize range values to [0, resolution] for grayscale or colormap mapping
-        range_image = cv2.normalize(self.input[0], None, 0, resolution, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
-        # Normalize range values to [0, resolution] for grayscale or colormap mapping
-        intensity_image = cv2.normalize(self.input[1], None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
-
-        if colormap is None:
-            # Create a grayscale image
-            range_image = range_image
-            intensity_image = intensity_image
-        elif colormap=="VIRIDIS":
-            # Apply the colormap
-            range_image = cv2.applyColorMap(range_image, cv2.COLORMAP_VIRIDIS)
-            # Apply the colormap
-            intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
 
 # TODO: Postprocess data after model inference
