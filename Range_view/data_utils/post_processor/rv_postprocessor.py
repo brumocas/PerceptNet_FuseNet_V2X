@@ -26,6 +26,33 @@ class RVPostprocessor(BasePostprocessor):
         self.labels = None
 
 
+    def process_labels_projection(self, object_stack, object_id_stack, ego_id):
+        """
+        Process 3D object bounding boxes to a normalized 2D Range-View (RV) image, 
+        correctly handling azimuth singularities and possible Range-View (RV) image shifts.
+
+        Parameters:
+        - object_stack: List of detected object bounding boxes (N, 7), 
+                        where each bbox is either (x, y, z, l, w, h, yaw) or (x, y, z, h, w, l, yaw).
+        - object_id_stack: (N, 1) List of object IDs corresponding to the bounding boxes.
+        - ego_id: (String) Ego vehicle ID.
+
+        Updates:
+        - self.labels: Stores the normalized 2D bounding boxes.
+        """
+
+        # Project 3D Objects data to 2D Range-View (RV) image
+        self.project_labels(object_stack, object_id_stack, ego_id)
+
+        # Shift labels
+        self.shift_labels(self.params['shift'])
+
+        # Split wrapped Bboxs
+        self.split_wrapped_bboxes()
+
+        return {'labels': self.labels}
+    
+
     def project_labels(self, object_stack, object_id_stack, ego_id):
         """
         Projects 3D object bounding boxes to a normalized 2D Range-View (RV) image, 
@@ -170,7 +197,28 @@ class RVPostprocessor(BasePostprocessor):
 
                     updated_labels.append((obj_id, x_min_new, y_min, x_max_new, y_max))
 
-                self.labels = updated_labels  # Update labels with new positions_
+                self.labels = updated_labels  # Update labels with new positions
+
+
+    def split_wrapped_bboxes(self):
+        """
+        Splits bounding boxes that are split in the range image due to azimuth wrap-around.
+        If a bounding box width is greater than half of the image width, it's split into two.
+        
+        Updates:
+        - self.labels: List of normalized 2D bounding boxes (handling azimuth wrap-around).
+        """
+        new_labels = []
+
+        for obj_id, x_min, y_min, x_max, y_max in self.labels:
+            if (x_max - x_min) > (0.5):  # Check if bbox spans more than half the image width (normalized scale)
+                # Split into two boxes
+                new_labels.append((obj_id, 0.0, y_min, x_min, y_max))  # First part (leftmost)
+                new_labels.append((obj_id, x_max, y_min, 1.0, y_max))  # Second part (rightmost)
+            else:
+                new_labels.append((obj_id, x_min, y_min, x_max, y_max))
+        
+        self.labels = new_labels  # Update labels with the corrected bounding boxes
 
 
     def view_labels(self, base_image=None):
@@ -206,17 +254,8 @@ class RVPostprocessor(BasePostprocessor):
             y_min = int(y_min * self.height)
             y_max = int(y_max * self.height)
 
-            # Check if the bounding box is too far horizontally
-            if (x_max - x_min) > (self.width / 2):
-                # Split into two rectangles
-                # Rectangle 1: From x_min to the left border
-                cv2.rectangle(labeled_image, (0, y_min), (x_min, y_max), (0, 255, 0), 1)  # Left part (Green box)
-                
-                # Rectangle 2: From x_max to the right border
-                cv2.rectangle(labeled_image, (x_max, y_min), (self.width, y_max), (0, 255, 0), 1)  # Right part (Green box)
-            else:
-                # Draw the original bounding box if not too wide
-                cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
+            # Draw the original bounding box if not too wide
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
 
         return labeled_image
 

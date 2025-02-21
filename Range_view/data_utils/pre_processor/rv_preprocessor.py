@@ -26,9 +26,10 @@ class RVPreprocessor(BasePreprocessor):
         self.order = self.params['order']
         self.inclination_angles = np.linspace(np.radians(self.fov_up), np.radians(self.fov_down), self.height) # Compute inclination angles for range-view bins
         self.input = None
+        self.normalization_params = None
         
         
-    def process(self, pcd_points):
+    def process_pcd_projection(self, pcd_points):
         """
         Create a Range-View (RV) projection given the PCD and the 3D Objects
 
@@ -44,6 +45,16 @@ class RVPreprocessor(BasePreprocessor):
         
         # Process PCD
         self.project_pcd(pcd_points)
+
+        # Shift RV image
+        self.shift(self.params['shift'])
+
+        # Interpolate 2D Range-View (RV) image
+        if self.params['interpolate']:
+            self.interpolate()
+
+        # Normalize input data
+        self.normalize()
 
         # Return dict with data
         return {
@@ -129,13 +140,13 @@ class RVPreprocessor(BasePreprocessor):
 
     def interpolate(self):
         """
-        Interpolates missing (zero) values in a 3D stack of 2D LiDAR Range-View (RV) image.
+        Interpolates missing (zero) values in a 3D stack of 2D LiDAR Range-View (RV) images.
 
         Updates:
         - self.input: Interpolates the 3D numpy data of the inputs.
 
         :Returns: 
-        - self.input: Interpolated 3D numpy array.
+        - self.input: Interpolated 3D numpy array, with NaNs replaced by the max value per channel.
         """
 
         for i in range(self.input.shape[0]):  # Iterate over each 2D range image
@@ -152,21 +163,25 @@ class RVPreprocessor(BasePreprocessor):
             missing_mask = range_image == 0
             missing_points = np.column_stack((x[missing_mask], y[missing_mask]))
 
-            # Interpolate using 'linear' method from ['linear', 'nearest', 'cubic']
-            interpolated_values = griddata(known_points, known_values, missing_points, method='linear')
+            if known_points.shape[0] > 0:  # Ensure there are known points to interpolate from
+                # Interpolate using 'linear' method
+                interpolated_values = griddata(known_points, known_values, missing_points, method='linear')
 
-            # Handle NaNs (if large gaps exist) by falling back to nearest neighbor interpolation
-            """ 
-            if np.isnan(interpolated_values).any():
-                fallback_values = griddata(known_points, known_values, missing_points, method='nearest')
-                interpolated_values = np.where(np.isnan(interpolated_values), fallback_values, interpolated_values)
-            """
-            
-            # Fill in the missing values (modify the original array in place)
-            range_image[missing_mask] = interpolated_values
+                """
+                # Handle NaNs (if large gaps exist) using nearest neighbor fallback
+                if np.isnan(interpolated_values).any():
+                    fallback_values = griddata(known_points, known_values, missing_points, method='nearest')
+                    interpolated_values = np.where(np.isnan(interpolated_values), fallback_values, interpolated_values)
+                """
+
+                # Fill in the missing values
+                range_image[missing_mask] = interpolated_values
+
+            # Replace any remaining NaNs with the min value of the image
+            range_image[np.isnan(range_image)] = np.nanmin(range_image)
 
         return self.input  # Return the modified array
-
+        
 
     def view_map(self, colormap=None, resolution=255):
         """
@@ -196,3 +211,54 @@ class RVPreprocessor(BasePreprocessor):
             intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
 
         return range_image, intensity_image
+
+
+    def normalize(self):
+        """Normalize RV inputs using min-max scaling and update self.input."""
+        
+        if self.normalization_params is None:
+            self.normalization_params = self.get_normalization_params()
+
+        for i, data in enumerate(self.input):
+            alias = self.alias(i)
+
+            if alias not in self.normalization_params:
+                raise KeyError(f"Missing normalization parameters for {alias}")
+
+            min_val = self.normalization_params[alias]["min"]  # Scalar min
+            max_val = self.normalization_params[alias]["max"]  # Scalar max
+
+            # Min-Max Scaling (Updating `self.input` directly)
+            self.input[i] = (data - min_val) / (max_val - min_val + 1e-8)
+
+
+    def get_normalization_params(self):
+        """Compute min and max normalization parameters, handling NaNs."""
+        dict_params = {}
+
+        for i, data in enumerate(self.input):
+            if not isinstance(data, np.ndarray):
+                raise ValueError(f"Input {i} is not a NumPy array.")
+
+            # Remove NaN values before computing min/max
+            valid_data = data[~np.isnan(data)]  # Remove NaNs
+
+            if valid_data.size == 0:  # If all values were NaN, set default min/max
+                min_val, max_val = 0.0, 1.0  # Default values to avoid errors
+            else:
+                min_val = np.min(valid_data)  # Min after NaN removal
+                max_val = np.max(valid_data)  # Max after NaN removal
+
+            dict_params[self.alias(i)] = {
+                "min": min_val,
+                "max": max_val
+            }
+
+        return dict_params
+
+
+    @staticmethod
+    def alias(itr):
+        """Assigns alias names based on index"""
+        alias_map = {0: 'range', 1: 'intensity'}
+        return alias_map.get(itr, f"feature_{itr}")  # Default to feature_X if unknown

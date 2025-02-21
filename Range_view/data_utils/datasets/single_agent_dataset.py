@@ -114,19 +114,10 @@ class SingleAgentDataset(basedataset.BaseDataset):
         unique_indices = list(np.array(unique_indices)[range_mask])
 
         # Project 3D LiDAR data to 2D Range-View (RV) image
-        self.pre_processor.process(projected_lidar_stack)
-
-        # Interpolate 2D Range-View (RV) image
-        if self.pre_processor.params['interpolate']:
-            self.pre_processor.interpolate()
+        self.pre_processor.process_pcd_projection(projected_lidar_stack)
 
         # Project 3D Objects data to 2D Range-View (RV) image
-        self.post_processor.project_labels(object_stack, object_id_stack, ego_id)
-
-        # Shift pcd and lables
-        shift = np.pi/2
-        self.pre_processor.shift(shift)
-        self.post_processor.shift_labels(shift)
+        self.post_processor.process_labels_projection(object_stack, object_id_stack, ego_id)
 
         # Return Scene Range-View (RV) data
         processed_data_dict['ego'].update(
@@ -338,16 +329,7 @@ class SingleAgentDataset(basedataset.BaseDataset):
             y_min = int(y_min * height)
             y_max = int(y_max * height)
 
-            # Check if the bounding box is too far horizontally
-            if (x_max - x_min) > (width / 2):
-                # Split into two rectangles
-                # Rectangle 1: From x_min to the left border
-                cv2.rectangle(labeled_image, (0, y_min), (x_min, y_max), (0, 255, 0), 1)  # Left part (Green box)
-                
-                # Rectangle 2: From x_max to the right border
-                cv2.rectangle(labeled_image, (x_max, y_min), (width, y_max), (0, 255, 0), 1)  # Right part (Green box)
-            else:
-                # Draw the original bounding box if not too wide
-                cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
+            # Draw the original bounding box if not too wide
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
 
         return labeled_image
