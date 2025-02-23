@@ -40,7 +40,7 @@ postprocess:
   max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
-# data augmentation-related
+# data augmentation-related (TODO: Not implemented for now)
 data_augment:
   - NAME: random_world_flip
     ALONG_AXIS_LIST: [ 'x' ]

@@ -226,6 +226,7 @@ def load_bev_params(param):
     param["model"]["args"]["geometry_param"] = geometry_param
     return param
 
+
 def load_rv_params(param):
     """
     Load rv related geometry parameters s.t. fov, resolutions, input
@@ -242,6 +243,25 @@ def load_rv_params(param):
         Modified parameter dictionary with new attribute `geometry_param`.
     """
     return param
+
+
+def load_tpv_params(param):
+    """
+    Load tpv related geometry parameters s.t. width, height, input
+    shape, target shape etc.
+
+    Parameters
+    ----------
+    param : dict
+        Original loaded parameter dictionary.
+
+    Returns
+    -------
+    param : dict
+        Modified parameter dictionary with new attribute `geometry_param`.
+    """
+    return param
+
 
 def save_yaml(data, save_name):
     """

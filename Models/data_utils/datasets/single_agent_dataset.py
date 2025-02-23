@@ -88,6 +88,7 @@ class SingleAgentDataset(basedataset.BaseDataset):
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
         # data augmentation
+        # TODO: With errors ...
         """
         projected_lidar_stack, object_bbx_center, mask = \
             self.augment(projected_lidar_stack, object_bbx_center, mask)

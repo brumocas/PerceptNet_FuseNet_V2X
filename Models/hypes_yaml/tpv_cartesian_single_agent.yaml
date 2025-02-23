@@ -2,8 +2,9 @@ name: rv_single_agent
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
 
+
 # yaml parser to use
-yaml_parser: "load_rv_params"
+yaml_parser: "load_tpv_params"
 
 
 # Only consider CAVs within a certain distance to Ego
@@ -12,35 +13,28 @@ max_distance_to_ego: 70 # Default is 70m in OPV2V
 
 # preprocess-related
 preprocess:
-  # options: RVPreprocessor
-  core_method: 'RVPreprocessor'
-  interpolate: False
-  shift:  &shift 1.571 # RV image shift in radians
+  # options: TPVPreprocessor
+  core_method: 'TPVPreprocessor'
   args:
-    fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
-    fov_down: &fov_down -24.9 # LiDAR Lower field of view limit in degrees
-    azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
-    height: &height 64 # Height of the range image (number of LiDAR channels)
+    width: &width 512 # Width of the inputs
+    height: &height 512 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 
 
 # postprocess-related
 postprocess:
-  # options: RVPostprocessor
-  core_method: 'RVPostprocessor'
-  shift:  *shift
+  # options: TPVPostprocessor
+  core_method: 'TPVPostprocessor'
   args:
-    fov_up: *fov_up
-    fov_down: *fov_down
-    azimuth_resolution: *azimuth_resolution
+    width: *width 
     height: *height
   cav_lidar_range: *cav_lidar
   order: *order
   max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
-# data augmentation-related
+# data augmentation-related (TODO: Not implemented for now)
 data_augment:
   - NAME: random_world_flip
     ALONG_AXIS_LIST: [ 'x' ]

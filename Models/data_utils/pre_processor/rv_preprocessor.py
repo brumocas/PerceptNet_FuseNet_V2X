@@ -31,13 +31,10 @@ class RVPreprocessor(BasePreprocessor):
         
     def process_pcd_projection(self, pcd_points):
         """
-        Create a Range-View (RV) projection given the PCD and the 3D Objects
+        Create a Range-View (RV) projection given the PCD
 
         Parameters:
         - pcd_points: (N, 4) array of LiDAR points (x, y, z, intensity).
-        - object_stack: List of detected object bounding boxes (N, 7), 
-                         where each bbox is either (x, y, z, l, w, h, yaw) or (x, y, z, h, w, l, yaw).
-        - object_id_stack: (N, 1) List of object IDs corresponding to the bounding boxes.
         """
 
         # Remove the lidar points of the ego vehicle itself.
@@ -234,29 +231,16 @@ class RVPreprocessor(BasePreprocessor):
 
     def get_normalization_params(self):
         """Compute min and max normalization parameters, handling NaNs."""
-        dict_params = {}
 
-        for i, data in enumerate(self.input):
-            if not isinstance(data, np.ndarray):
-                raise ValueError(f"Input {i} is not a NumPy array.")
+        # TODO: Hard coded
+        # Needs computation for your own dataset
 
-            # Remove NaN values before computing min/max
-            valid_data = data[~np.isnan(data)]  # Remove NaNs
+        return {
+            "range": {"min": 4.5168, "max": 119.3169}, 
+            "intensity": {"min": 0.6196, "max": 0.9804}
+        }
 
-            if valid_data.size == 0:  # If all values were NaN, set default min/max
-                min_val, max_val = 0.0, 1.0  # Default values to avoid errors
-            else:
-                min_val = np.min(valid_data)  # Min after NaN removal
-                max_val = np.max(valid_data)  # Max after NaN removal
-
-            dict_params[self.alias(i)] = {
-                "min": min_val,
-                "max": max_val
-            }
-
-        return dict_params
-
-
+    
     @staticmethod
     def alias(itr):
         """Assigns alias names based on index"""
