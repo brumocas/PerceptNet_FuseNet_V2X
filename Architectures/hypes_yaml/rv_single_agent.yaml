@@ -1,0 +1,52 @@
+name: rv_single_agent
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+
+# yaml parser to use
+yaml_parser: "load_rv_params"
+
+
+# Only consider CAVs within a certain distance to Ego
+max_distance_to_ego: 70 # Default is 70m in OPV2V
+
+
+# preprocess-related
+preprocess:
+  # options: RVPreprocessor
+  core_method: 'RVPreprocessor'
+  interpolate: True
+  shift:  &shift 1.571 # RV image shift in radians
+  args:
+    fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
+    fov_down: &fov_down -24.9 # LiDAR Lower field of view limit in degrees
+    azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
+    height: &height 64 # Height of the range image (number of LiDAR channels)
+  order: &order 'hwl' # hwl or lwh
+  cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
+
+
+# postprocess-related
+postprocess:
+  # options: RVPostprocessor
+  core_method: 'RVPostprocessor'
+  shift:  *shift
+  args:
+    fov_up: *fov_up
+    fov_down: *fov_down
+    azimuth_resolution: *azimuth_resolution
+    height: *height
+  cav_lidar_range: *cav_lidar
+  order: *order
+  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+
+
+# data augmentation-related (TODO: Not implemented for now)
+data_augment:
+  - NAME: random_world_flip
+    ALONG_AXIS_LIST: [ 'x' ]
+
+  - NAME: random_world_rotation
+    WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+
+  - NAME: random_world_scaling
+    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
