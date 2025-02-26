@@ -1,0 +1,307 @@
+# -*- coding: utf-8 -*-
+# Author: Bruno Costa <up202004966@fe.up.pt>
+
+"""
+Dataset class for single agent
+"""
+
+import random
+import math
+import numpy as np
+import torch
+import cv2
+
+
+from torch.utils.data import DataLoader
+from collections import OrderedDict
+from utils import box_utils
+from data_utils.post_processor.tpv_postprocessor import TPVPostprocessor
+from data_utils.datasets import basedataset
+from data_utils.pre_processor.tpv_preprocessor import TPVPreprocessor
+from utils.pcd_utils import \
+    mask_points_by_range, mask_ego_points, shuffle_points, \
+    downsample_lidar_minimum
+from utils.transformation_utils import x1_to_x2
+from hypes_yaml.yaml_utils import *
+from data_utils.augmentor.data_augmentor import DataAugmentor
+
+
+class TPVSingleAgentDataset(basedataset.BaseDataset):
+    """
+    This dataset is used for Single Agent perception under Range-View (RV) projections, where is only used the Ego vehicle for the detections.
+    """
+    def __init__(self, params, train=True):
+        super(TPVSingleAgentDataset, self).__init__(params, train)
+        self.pre_processor = TPVPreprocessor(preprocess_params=params['preprocess'], train=train)
+        self.post_processor = TPVPostprocessor(postprocessor_params=params['postprocess'], train=train)
+
+
+    def __getitem__(self, idx):
+        base_data_dict = self.retrieve_base_data(idx)
+
+        processed_data_dict = OrderedDict()
+        processed_data_dict['ego'] = {}
+
+        ego_id = -1
+        ego_lidar_pose = []
+
+        # first find the ego vehicle's lidar pose
+        for cav_id, cav_content in base_data_dict.items():
+            if cav_content['ego']:
+                ego_id = cav_id
+                ego_lidar_pose = cav_content['params']['lidar_pose']
+                break
+        
+        # Assert if ego vehicle was found
+        assert ego_id != -1
+        assert len(ego_lidar_pose) > 0
+
+        projected_lidar_stack = []
+        object_stack = []
+        object_id_stack = []
+
+        # Process Ego information
+        for cav_id, selected_cav_base in base_data_dict.items():
+            # Single Agent, only use ego info
+            if cav_id == ego_id:                
+                selected_cav_processed = self.get_item_single_car(
+                    selected_cav_base,
+                    ego_lidar_pose)
+                # all these lidar and object coordinates are projected to ego
+                projected_lidar_stack.append(
+                    selected_cav_processed['projected_lidar'])
+                object_stack.append(selected_cav_processed['object_bbx_center'])
+                object_id_stack += selected_cav_processed['object_ids']
+
+        # exclude all repetitive objects
+        unique_indices = \
+            [object_id_stack.index(x) for x in set(object_id_stack)]
+        object_stack = np.vstack(object_stack)
+        object_stack = object_stack[unique_indices]
+
+        # make sure bounding boxes across all frames have the same number
+        object_bbx_center = \
+            np.zeros((self.params['postprocess']['max_num'], 7))
+        mask = np.zeros(self.params['postprocess']['max_num'])
+        object_bbx_center[:object_stack.shape[0], :] = object_stack
+        mask[:object_stack.shape[0]] = 1
+
+        # convert list to numpy array, (N, 4)
+        projected_lidar_stack = np.vstack(projected_lidar_stack)
+
+        # data augmentation
+        projected_lidar_stack, object_bbx_center, mask = \
+            self.augment(projected_lidar_stack, object_bbx_center, mask)
+
+        # Filter LiDAR points based on range
+        projected_lidar_stack = mask_points_by_range(projected_lidar_stack,
+                                                    self.params['preprocess']['cav_lidar_range'])
+
+        # Keep only valid bounding boxes
+        object_bbx_center_valid = object_bbx_center[mask == 1]
+        object_bbx_center_valid, range_mask = \
+            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                    self.params['preprocess']['cav_lidar_range'],
+                                                    self.params['postprocess']['order'],
+                                                    return_mask=True)
+
+        # Update mask and bounding boxes
+        mask[object_bbx_center_valid.shape[0]:] = 0
+        object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
+        object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
+        unique_indices = list(np.array(unique_indices)[range_mask])
+
+        # Project 3D LiDAR data to 2D Range-View (RV) image
+        self.pre_processor.process_pcd_projection(projected_lidar_stack)
+
+        # Project 3D Objects (Augmented) to 2D Range-View (RV) image
+        self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
+                                                    np.array(object_id_stack)[range_mask], 
+                                                    ego_id)
+
+
+        # Return Scene Range-View (RV) data
+        processed_data_dict['ego'].update(
+            {'tpv_dict': self.pre_processor.input,
+             'label_dict': self.post_processor.labels})
+
+        return processed_data_dict
+
+
+    def get_item_single_car(self, selected_cav_base, ego_pose):
+        """
+        Project the lidar and bbx to ego space first, and then do clipping.
+
+        Parameters
+        ----------
+        selected_cav_base : dict
+            The dictionary contains a single CAV's raw information.
+        ego_pose : list
+            The ego vehicle lidar pose under world coordinate.
+
+        Returns
+        -------
+        selected_cav_processed : dict
+            The dictionary contains the cav's processed information.
+        """
+        selected_cav_processed = {}
+
+        # calculate the transformation matrix
+        transformation_matrix = \
+            x1_to_x2(selected_cav_base['params']['lidar_pose'],
+                     ego_pose)
+
+        # retrieve objects under ego coordinates
+        object_bbx_center, object_bbx_mask, object_ids = \
+            self.post_processor.generate_object_center(selected_cav_base, ego_pose)
+
+        # filter lidar
+        lidar_np = selected_cav_base['lidar_np']
+        lidar_np = shuffle_points(lidar_np)
+        # remove points that hit itself
+        lidar_np = mask_ego_points(lidar_np)
+        # project the lidar to ego space
+        lidar_np[:, :3] = \
+            box_utils.project_points_by_matrix_torch(lidar_np[:, :3],
+                                                     transformation_matrix)
+
+        selected_cav_processed.update(
+            {'object_bbx_center': object_bbx_center[object_bbx_mask == 1],
+             'object_ids': object_ids,
+             'projected_lidar': lidar_np})
+
+        return selected_cav_processed
+    
+
+    def collate_batch(self, batch):
+        """
+        Custom collate function for batching TPV data and labels.
+
+        Parameters:
+        - batch: List of dataset samples.
+
+        Returns:
+        - output_dict: Dictionary with batched data.
+        """
+        output_dict = {'ego': {}}
+        
+        tpv_list = []
+        label_list = []
+
+        for sample in batch:
+            ego_data = sample['ego']
+            tpv_list.append(ego_data['tpv_dict'])
+            label_list.append(ego_data['label_dict'])
+
+        # Convert rv_list into a tensor
+        tpv_batch = torch.from_numpy(np.array(tpv_list)) if isinstance(tpv_list[0], np.ndarray) else torch.stack(tpv_list)
+
+        # Ensure label_list elements are converted to tensors correctly
+        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
+            # Convert all labels into tensors
+            label_list = [torch.tensor(np.array(lbl), dtype=torch.float32) for lbl in label_list]
+
+        # Stack labels only if they have the same shape, else pad them
+        try:
+            label_batch = torch.stack(label_list)
+        except RuntimeError:
+            # Labels have varying sizes; pad to the max size in the batch
+            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
+            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
+            for i, lbl in enumerate(label_list):
+                slices = tuple(slice(0, s) for s in lbl.shape)
+                label_batch[i][slices] = lbl  # Copy data into the padded tensor
+
+        # Store batched data in output dictionary
+        output_dict['ego'].update({'tpv_dict': tpv_batch, 'label_dict': label_batch})
+
+        return output_dict
+
+
+    def visualize(self, idx, outf):
+        """
+        Visualizes the BEV input and labels from a given dataset index.
+
+        Parameters:
+        - idx: Index of the dataset sample.
+        - outf: Output folder to save visualization results.
+
+        Saves:
+        - Label image in 'outf/labels/scene{idx}.png'.
+        """
+
+        # Retrieve the Range-View input and labels
+        ego_data = self.__getitem__(idx)['ego']
+        tpv_input = ego_data['tpv_dict']
+        tpv_labels = ego_data['label_dict']
+
+        # Define output filenames
+        name = f"scene_{idx}"
+
+        # Visualize and save labels
+        bev_map_labeled = self.view_labels(tpv_labels, tpv_input[0])
+
+        # Save bev map labeled image
+        cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), bev_map_labeled)
+
+
+    def view_labels(self, tpv_labels, bev_map=None):
+        """
+        Visualize 2D bounding boxes in the BEV image.
+
+        Parameters:
+        - bev_map: Optional base image for visualization. If None, a black background is used.
+
+        Returns:
+        - labeled_image: The BEV image with drawn bounding boxes.
+        """
+
+        # --- Get Image Size ---
+        img_row, img_col = self.post_processor.image_size  # Use defined BEV image size
+
+        # --- Initialize Background Image ---
+        if bev_map is None:
+            labeled_image = np.zeros((img_row, img_col, 3), dtype=np.uint8)  # Black background
+        else:
+            # Convert BEV image to uint8 for visualization
+            bev_map = np.copy(bev_map)  # Ensure modification doesn't affect original input
+
+            # Normalize data for better visualization
+            min_val = np.min(bev_map)
+            max_val = np.max(bev_map)
+            bev_map_normalized = ((bev_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+
+            # Get map image with gradient applied
+            labeled_image = self.apply_gradient_map(bev_map_normalized)  # Use labeled_image instead of gradient_map
+
+        # --- Draw Bounding Boxes & Labels ---
+        for obj_id, x_min, y_min, x_max, y_max in tpv_labels:
+            # Convert normalized coordinates to pixel values
+            x_min = int(x_min * img_col)
+            x_max = int(x_max * img_col)
+            y_min = int(y_min * img_row)
+            y_max = int(y_max * img_row)
+
+            # Generate a unique color for each object ID
+            color = (0, 255, 0)  # Default green
+
+            # Draw bounding box with a thicker line
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), color, 1)  # Increase thickness
+            
+        return labeled_image  # Ensure this is always defined
+    
+
+    @staticmethod
+    def apply_gradient_map(map_data):
+        """
+        Create a colormap for gradient (using OpenCV's COLORMAP_JET which gives a blue to red gradient)
+        """
+
+        # Ensure the map is in the range [0, 255]
+        map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
+        
+        # Apply the gradient using OpenCV's COLORMAP_JET
+        # The 'JET' colormap ranges from blue (low values) to red (high values)
+        gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
+
+        return gradient_map

@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar data to Range-View (RV) image
+Convert 3D lidar data to TPV 
 """
 
 import numpy as np
@@ -10,119 +10,364 @@ import torch
 import cv2
 from utils.pcd_utils import *
 from utils.box_utils import *
-from data_utils.pre_processor.base_preprocessor import BasePreprocessor
-import matplotlib.pyplot as plt
-import os
+from data_utils.pre_processor.base_preprocessor import \
+    BasePreprocessor
 
+# Class to compute TPV projection
 class TPVPreprocessor(BasePreprocessor):
     def __init__(self, preprocess_params, train):
         super(TPVPreprocessor, self).__init__(preprocess_params, train)
         self.width = self.params['args']['width']
         self.height = self.params['args']['height']
-        self.image_size = (self.width, self.height)
+        self.image_size = (self.height, self.width)
         self.lidar_range = self.params['cav_lidar_range']  # Expecting (x_min, x_max, y_min, y_max, z_min, z_max)
         self.order = self.params['order']
+        self.feature_params = self.params['feature']
+        self.bev_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.bev_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.front_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.front_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.side_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.side_map = np.zeros((self.image_size[0], self.image_size[1]))
         self.input = None
         self.normalization_params = None
-        
+
+
     def process_pcd_projection(self, pcd_points):
-        """
-        Process LiDAR data into TPV projections.
-        """
-        pcd_points = mask_ego_points(pcd_points)  # Remove ego-vehicle points
-        self.project_pcd(pcd_points)
-        self.normalize()
-        return {"input": self.input}
+        "Project standard cartesian TPV projection"
 
-
-    def project_pcd(self, points):
-        """
-        Projects LiDAR points into three 2D planes (Top, Front, Side), with the (0, 0, 0) projection centered in the image.
-        """
-        assert points.shape[1] == 4, "Input must have shape (N, 4) [x, y, z, intensity]"
-
-        # Extracting relevant components from points
-        x = points[:, 0]
-        y = points[:, 1]
-        z = points[:, 2]
-
-        # Scale the raw points to image resolution without normalization
-        top_view = np.vstack((x, y)).T  # XY Plane (Top-down)
-        front_view = np.vstack((x, z)).T  # XZ Plane (Front view)
-        side_view = np.vstack((y, z)).T  # YZ Plane (Side view)
-
-        # Directly map points to image coordinates (scale to image size)
-        top_view = (top_view * np.array(self.image_size)).astype(int)  # Scale to image size
-        front_view = (front_view * np.array(self.image_size)).astype(int)
-        side_view = (side_view * np.array(self.image_size)).astype(int)
-
-        # Ensure coordinates are within image bounds
-        top_view = np.clip(top_view, 0, np.array(self.image_size) - 1)
-        front_view = np.clip(front_view, 0, np.array(self.image_size) - 1)
-        side_view = np.clip(side_view, 0, np.array(self.image_size) - 1)
-
-        # Save dict with the inputs
-        self.input = np.array([top_view, front_view, side_view])
+        # Remove the lidar points of the ego vehicle itself.
+        pcd_points = mask_ego_points(pcd_points)
         
+        # Project bev view
+        self.project_points_to_bev_map(pcd_points)
+        
+        # Project front view
+        self.project_points_to_front_map(pcd_points)
+
+        # Project side view
+        self.project_points_to_side_map(pcd_points)
+
+        # Create an input to store the data
+        self.input = np.array([self.bev_map, self.front_map, self.side_map])
+
+        # Normalize data
+        self.normalize()
+
+        # Return dict with data
+        return {
+            "input": self.input
+        }
+
+
+    def project_points_to_bev_map(self, points):
+        L1, W1, H1, L2, W2, H2 = self.lidar_range
+        img_row, img_col = self.image_size
+
+        # Define scaling factors
+        range_x = L2 - L1
+        range_y = W2 - W1
+        scale_x = img_col / range_x
+        scale_y = img_row / range_y
+
+        # Create an empty BEV map initialized to -inf
+        bev_map = np.full((img_row, img_col), -np.inf)
+
+        # Compute BEV coordinates
+        u = ((points[:, 0] - L1) * scale_x).astype(int)
+        v = ((points[:, 1] - W1) * scale_y).astype(int)
+
+        # Flip y-axis to align with image coordinates
+        v = img_row - v
+
+        # Ensure valid indices (within the map)
+        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
+
+        # Apply the mask to filter points and extract feature values
+        filtered_points = points[mask]  # Filter points using the mask
+        u = u[mask]
+        v = v[mask]
+
+        # Select feature based on 'feature_param'
+        if self.feature_params == 'distance':
+            # Calculate Euclidean distance from the LIDAR origin (L1, W1, H1) if distance is desired
+            feature = filtered_points[:, 2]
+        elif self.feature_params == 'intensity':
+            feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
+        else:
+            raise ValueError("Invalid feature_param. Use 'distance' or 'intensity'.")
+
+        # Set feature values for the BEV map (Max intensity or distance of the point to the projection)
+        for i in range(len(u)):
+            bev_map[v[i], u[i]] = max(bev_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs
+
+        # Remove -inf values
+        bev_map[bev_map == -np.inf] = 0
+
+        # Update values
+        self.bev_mask[v, u] = 1
+        self.bev_map = bev_map
+
+
+    def project_points_to_front_map(self, points,):
+        L1, W1, H1, L2, W2, H2 = self.lidar_range
+        img_row, img_col = self.image_size
+
+        # Define scaling factors
+        range_x = L2 - L1
+        range_z = H2 - H1
+        scale_x = img_col / range_x
+        scale_z = img_row / range_z
+
+        # Create an empty front map initialized to -inf
+        front_map = np.full((img_row, img_col), -np.inf)
+
+        # Compute front-view coordinates
+        u = ((points[:, 0] - L1) * scale_x).astype(int)
+        v = ((points[:, 2] - H1) * scale_z).astype(int)
+
+        # Flip y-axis to align with image coordinates
+        v = img_row - v
+
+        # Ensure valid indices (within the map)
+        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
+
+        # Apply the mask to filter points and extract intensity
+        filtered_points = points[mask]
+        u = u[mask]
+        v = v[mask]
+
+        if self.feature_params=='distance':
+            feature = filtered_points[:, 1]  # Extract distance values for the filtered points
+        elif self.feature_params=='intensity':
+            feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
+
+        # Set intensity values for the front map (Max intensity or distance of the point to the projection)
+        for i in range(len(u)):
+            front_map[v[i], u[i]] = max(front_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs
+        
+        # Remove -inf values
+        front_map[front_map == -np.inf] = 0
+
+        # Update values
+        self.front_mask[v, u] = 1
+        self.front_map = front_map
+
+   
+    def project_points_to_side_map(self, points):
+        L1, W1, H1, L2, W2, H2 = self.lidar_range
+        img_row, img_col = self.image_size
+
+        # Define scaling factors
+        range_y = W2 - W1
+        range_z = H2 - H1
+        scale_y = img_col / range_y
+        scale_z = img_row / range_z
+
+        # Create an empty front map initialized to -inf
+        side_map = np.full((img_row, img_col), -np.inf)
+
+        # Compute side-view coordinates
+        u = ((points[:, 1] - W1) * scale_y).astype(int)
+        v = ((points[:, 2] - H1) * scale_z).astype(int)
+
+        # Flip y-axis to align with image coordinates
+        v = img_row - v
+
+        # Ensure valid indices (within the map)
+        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
+
+        # Apply the mask to filter points and extract intensity
+        filtered_points = points[mask]
+        u = u[mask]
+        v = v[mask]
+        
+        if self.feature_params=='distance':
+            feature = filtered_points[:, 0]  # Extract distance values for the filtered points
+        elif self.feature_params=='intensity':
+            feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
+
+        # Set intensity values for the side map (Max intensity or intensity of the point)
+        for i in range(len(u)):
+            side_map[v[i], u[i]] = max(side_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs
+
+        # Remove -inf values
+        side_map[side_map == -np.inf] = 0
+
+        # Update values
+        self.side_mask[v, u] = 1
+        self.side_map = side_map
+
+
+    def view_map(self, map='bev', outf='outf/'):
+        L1, W1, H1, L2, W2, H2 = self.lidar_range
+
+        if map=='bev':
+            # Copy map
+            bev_map = np.copy(self.bev_map)
+
+            # Adjust according to feature parameter
+            if self.feature_params == 'distance':
+                bev_map[bev_map == 0] = H1
+            elif self.feature_params == 'intensity':
+                bev_map[bev_map == 0] = np.min(bev_map)
+
+            # Normalize data for better visualization
+            min_val = np.min(bev_map)
+            max_val = np.max(bev_map)
+            bev_map_normalized = ((bev_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+
+            # Apply gradient
+            bev_gradient_map = self.apply_gradient_map(bev_map_normalized)
+
+            # Save gradient
+            cv2.imwrite(f'{outf}bev_map.png', bev_gradient_map)
+        
+        elif map=='front':
+            # Copy map
+            front_map = np.copy(self.front_map)
+
+            # Adjust according to feature parameter
+            if self.feature_params == 'distance':
+                front_map[front_map == 0] = W1
+            elif self.feature_params == 'intensity':
+                front_map[front_map == 0] = np.min(front_map)
+            
+           
+            # Normalize data for better visualization
+            min_val = np.min(front_map)
+            max_val = np.max(front_map)
+            front_map_normalized = ((front_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            
+            # Apply gradient
+            front_gradient_map = self.apply_gradient_map(front_map_normalized)
+            
+            # Save gradient
+            cv2.imwrite(f'{outf}front_map.png', front_gradient_map)
+
+        elif map=='side':
+            # Copy map
+            side_map = np.copy(self.side_map)
+
+            # Adjust according to feature parameter
+            if self.feature_params == 'distance':
+                side_map[side_map == 0] = L1
+            elif self.feature_params == 'intensity':
+                side_map[side_map == 0] = np.min(side_map)
+            
+            # Normalize data for better visualization
+            min_val = np.min(side_map)
+            max_val = np.max(side_map)
+            side_map_normalized = ((side_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            
+            # Apply gradient
+            side_gradient_map = self.apply_gradient_map(side_map_normalized)
+            
+            # Save gradient
+            cv2.imwrite(f'{outf}side_map.png', side_gradient_map)
+        
+        else:
+            raise ValueError("Invalid map type. Choose from 'bev', 'front', or 'side'.")
+
+
+    def view_mask(self, map='bev', outf='outf/'):   
+        """
+        Visualizes and saves the binary mask as an image.
+
+        - 0 values → White
+        - 1 values → Blue
+
+        Parameters
+        ----------
+        map : str
+            The type of map to visualize ('bev', 'front', or 'side').
+        outf : str
+            The output folder where the images will be saved.
+        """
+
+        # Select the correct map
+        if map == 'bev':
+            mask = np.copy(self.bev_mask)
+            filename = f'{outf}bev_mask.png'
+        elif map == 'front':
+            mask = np.copy(self.front_mask)
+            filename = f'{outf}front_mask.png'
+        elif map == 'side':
+            mask = np.copy(self.side_mask)
+            filename = f'{outf}side_mask.png'
+        else:
+            raise ValueError("Invalid map type. Choose from 'bev', 'front', or 'side'.")
+
+        # Convert mask to 3-channel BGR image
+        mask_image = np.ones((*mask.shape, 3), dtype=np.uint8) * 255  # Initialize white background
+
+        # Apply blue color to mask (1 values)
+        mask_image[mask == 1] = [255, 0, 0]  # Blue color in BGR
+
+        # Save image
+        cv2.imwrite(filename, mask_image)
+       
+
+    @staticmethod
+    def apply_gradient_map(map_data):
+        """
+        Create a colormap for gradient (using OpenCV's COLORMAP_JET which gives a blue to red gradient)
+        """
+
+        # Ensure the map is in the range [0, 255]
+        map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
+        
+        # Apply the gradient using OpenCV's COLORMAP_JET
+        # The 'JET' colormap ranges from blue (low values) to red (high values)
+        gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
+
+        return gradient_map
     
+
     def normalize(self):
-        """Normalize input projections using min-max scaling."""
+        """Normalize TPV inputs using min-max scaling and update self.input."""
+
         if self.normalization_params is None:
             self.normalization_params = self.get_normalization_params()
 
         for i, data in enumerate(self.input):
             alias = self.alias(i)
-            min_val = self.normalization_params[alias]["min"]
-            max_val = self.normalization_params[alias]["max"]
-            self.input[i] = (data - min_val) / (max_val - min_val + 1e-8)
-    
+
+            if alias not in self.normalization_params[self.feature_params]:
+                raise KeyError(f"Missing normalization parameters for {alias}")
+            
+            # Get min and max param values
+            min_val = self.normalization_params[self.feature_params][alias]["min"]  # Scalar min
+            max_val = self.normalization_params[self.feature_params][alias]["max"]  # Scalar max
+
+            # Min-Max Scaling (Updating `self.input` directly)
+            self.input[i] = np.clip((data - min_val) / (max_val - min_val + 1e-8), 0, 1)
+
+         
     def get_normalization_params(self):
-        """Compute min and max values for normalization."""
-        dict_params = {}
-        for i, data in enumerate(self.input):
-            valid_data = data[~np.isnan(data)]
-            min_val = np.min(valid_data) if valid_data.size > 0 else 0.0
-            max_val = np.max(valid_data) if valid_data.size > 0 else 1.0
-            dict_params[self.alias(i)] = {"min": min_val, "max": max_val}
-        return dict_params
+        """Compute min and max normalization parameters"""
+
+        # TODO: Hardcoded values - Should be computed dynamically for your dataset
+
+        L1, W1, H1, L2, W2, H2 = self.params["cav_lidar_range"]
+
+        return {
+            "distance": {  # Normalization params for distance
+                "bev": {"min": H1, "max": H2}, 
+                "front": {"min": W1, "max": W2},
+                "side": {"min": L1, "max": L2}
+            },
+            "intensity": {  # Normalization params for intensity
+                "bev": {"min": 0.6196, "max": 0.9922}, 
+                "front": {"min": 0.6196, "max": 0.9922},
+                "side": {"min": 0.6196, "max": 0.9922}
+            }
+        }
     
-    def alias(self, itr):
-        """Assigns alias names based on index."""
-        alias_map = {0: 'top_view', 1: 'front_view', 2: 'side_view'}
-        return alias_map.get(itr, f"feature_{itr}")
+    @staticmethod
+    def alias(itr):
+        """Assigns alias names based on index"""
+        alias_map = {0: 'bev', 1: 'front', 2:'side'}
+        return alias_map.get(itr, f"feature_{itr}")  # Default to feature_X if unknown
 
-
-    def view_tpv(self, outf):
-        """
-        Generates an image with TPV projections, displaying only points where the cell value is not zero using Matplotlib.
-        """
-
-        # Create blank images for each view (Top, Front, Side)
-        top_img = np.ones((self.image_size[1], self.image_size[0], 3), dtype=np.uint8) * 255  # White background
-        front_img = np.ones((self.image_size[1], self.image_size[0], 3), dtype=np.uint8) * 255
-        side_img = np.ones((self.image_size[1], self.image_size[0], 3), dtype=np.uint8) * 255
-
-        # Color for the points (Red in BGR format)
-        color = (255, 0, 0)
-
-        # Plot points on each of the views
-        for i, input in enumerate(self.input):
-            for point in input:
-                x, y = point
-                if 0 <= x < self.image_size[0] and 0 <= y < self.image_size[1]:  # Ensure points are within bounds
-                    # Determine which image to plot the point on based on the index
-                    if i == 0:
-                        top_img[self.image_size[1] - 1 - y, x] = color  # Top view (flip y-axis for correct orientation)
-                    elif i == 1:
-                        front_img[self.image_size[1] - 1 - y, x] = color  # Front view
-                    elif i == 2:
-                        side_img[self.image_size[1] - 1 - y, x] = color  # Side view
-
-        # Get file name prefix (remove extension if present)
-        base_filename = outf.split('.')[0]
-
-        # Save images with different suffixes for each view
-        cv2.imwrite(f"{base_filename}top.png", top_img)
-        cv2.imwrite(f"{base_filename}front.png", front_img)
-        cv2.imwrite(f"{base_filename}side.png", side_img)
 
