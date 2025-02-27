@@ -6,12 +6,13 @@ from ultralytics import RTDETR
 
 
 class rtdetr(nn.Module):
-    def __init__(self, name, nc=80, nd=100, nq=300, predict=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, predict=False):
         super().__init__()
         self.name = name
         self.nc = nc
         self.nd = nd
         self.nq = nq
+        self.input_channels = input_channels
         self.predict = predict
 
         assert self.name in ["rtdetr-l.pt", "rtdetr-x.pt", "rtdetr-l.yaml", "rtdetr-x.yaml", "rtdetr-resnet50.yaml", "rtdetr-resnet101.yaml"], "Select a valid pretrained model or configuration file."
@@ -21,8 +22,7 @@ class rtdetr(nn.Module):
         self.rtdetr_backbone = self.original_model.model.model[:-1]        
         self.rtdetr_head = self.original_model.model.model[-1]
 
-        # adapt to the classes in the dataset
-        #self.rtdetr_backbone[0].stem1.conv = nn.Conv2d(2, 32, kernel_size=(3, 3), stride=(2, 2), padding=(1, 1), bias=False) # adjust input size
+        self.rtdetr_backbone[0].stem1.conv = nn.Conv2d(self.input_channels, 32, kernel_size=(3, 3), stride=(2, 2), padding=(1, 1), bias=False) # adjust input size
         self.rtdetr_head.nc = self.nc
         self.rtdetr_head.num_denoising = self.nd
         self.rtdetr_head.num_queries = self.nq # default number of queries is 300
@@ -39,26 +39,25 @@ class rtdetr(nn.Module):
             x = b(x)  # run
             y.append(x if b.i in self.original_model.model.save else None)
 
-            # RT-DETR Head forward pass
-            x = self.rtdetr_head([y[j] for j in self.rtdetr_head.f], batch) # as originally implemented, with 3 feature maps
+        # RT-DETR Head forward pass
+        x = self.rtdetr_head([y[j] for j in self.rtdetr_head.f], batch) # as originally implemented, with 3 feature maps
 
-            if self.predict:
-                bboxes, scores = x[0].split((4, x[0].size(-1) - 4), dim=-1)
-                return bboxes, scores
+        if self.predict:
+            bboxes, scores = x[0].split((4, x[0].size(-1) - 4), dim=-1)
+            return bboxes, scores
+        else:
+            dec_bboxes, dec_scores, enc_bboxes, enc_scores, dn_meta = x if self.rtdetr_head.training else x[1]
 
+            if dn_meta is None:
+                dn_bboxes, dn_scores = None, None
             else:
-                dec_bboxes, dec_scores, enc_bboxes, enc_scores, dn_meta = x if self.rtdetr_head.training else x[1]
+                dn_bboxes, dec_bboxes = torch.split(dec_bboxes, dn_meta["dn_num_split"], dim=2)
+                dn_scores, dec_scores = torch.split(dec_scores, dn_meta["dn_num_split"], dim=2)  
 
-                if dn_meta is None:
-                    dn_bboxes, dn_scores = None, None
-                else:
-                    dn_bboxes, dec_bboxes = torch.split(dec_bboxes, dn_meta["dn_num_split"], dim=2)
-                    dn_scores, dec_scores = torch.split(dec_scores, dn_meta["dn_num_split"], dim=2)  
+            dec_bboxes = torch.cat([enc_bboxes.unsqueeze(0), dec_bboxes]) # (7, bs, 300, 4)
+            dec_scores = torch.cat([enc_scores.unsqueeze(0), dec_scores]) # (7, bs, 300, nc)
 
-                dec_bboxes = torch.cat([enc_bboxes.unsqueeze(0), dec_bboxes]) # (7, bs, 300, 4)
-                dec_scores = torch.cat([enc_scores.unsqueeze(0), dec_scores]) # (7, bs, 300, nc)
-                
-                return dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta
+            return dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta
             
 
     def set_trainable(self, freezebn=False):
