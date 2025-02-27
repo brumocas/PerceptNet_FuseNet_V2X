@@ -16,8 +16,8 @@ preprocess:
   # options: TPVPreprocessor
   core_method: 'TPVPreprocessor'
   args:
-    width: &width 640 # Width of the inputs
-    height: &height 640 # Height of the inputs 
+    width: &width 1024 # Width of the inputs
+    height: &height 100 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
   feature: 'distance' # distance or intensity
@@ -34,7 +34,7 @@ postprocess:
   max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
-# data augmentation-related (TODO: Not implemented for now)
+# data augmentation-related
 data_augment:
   - NAME: random_world_flip
     ALONG_AXIS_LIST: [ 'x' ]

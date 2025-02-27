@@ -118,9 +118,13 @@ class TPVPreprocessor(BasePreprocessor):
         range_z = H2 - H1
         scale_x = img_col / range_x
         scale_z = img_row / range_z
+        #scale_x = 4
+        #scale_z = 30
 
         # Create an empty front map initialized to -inf
         front_map = np.full((img_row, img_col), -np.inf)
+
+        #points = points[points[:, 1] > 0]
 
         # Compute front-view coordinates
         u = ((points[:, 0] - L1) * scale_x).astype(int)
@@ -163,9 +167,13 @@ class TPVPreprocessor(BasePreprocessor):
         range_z = H2 - H1
         scale_y = img_col / range_y
         scale_z = img_row / range_z
+        #scale_y = 10
+        #scale_z = 40
 
         # Create an empty front map initialized to -inf
         side_map = np.full((img_row, img_col), -np.inf)
+
+        #points = points[points[:, 0] > 0]
 
         # Compute side-view coordinates
         u = ((points[:, 1] - W1) * scale_y).astype(int)
