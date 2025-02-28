@@ -14,13 +14,14 @@ max_distance_to_ego: 70 # Default is 70m in OPV2V
 preprocess:
   # options: RVPreprocessor
   core_method: 'RVPreprocessor'
-  interpolate: True
+  interpolate: True # True or False
   shift:  &shift 1.571 # RV image shift in radians
   args:
     fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
     fov_down: &fov_down -24.9 # LiDAR Lower field of view limit in degrees
-    azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
-    height: &height 64 # Height of the range image (number of LiDAR channels)
+    #azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
+    width: &width 256  # Width of the range image
+    height: &height  64 # Height of the range image (number of LiDAR channels)
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 
@@ -33,7 +34,8 @@ postprocess:
   args:
     fov_up: *fov_up
     fov_down: *fov_down
-    azimuth_resolution: *azimuth_resolution
+    #azimuth_resolution: *azimuth_resolution
+    width: *width
     height: *height
   cav_lidar_range: *cav_lidar
   order: *order

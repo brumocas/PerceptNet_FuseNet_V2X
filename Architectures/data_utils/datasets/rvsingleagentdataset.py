@@ -303,9 +303,8 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         
         # Get params
         height = self.pre_processor.params['args']['height']
-        azimuth_resolution = self.pre_processor.params['args']['azimuth_resolution']
-        width = int(np.floor(360/azimuth_resolution))
-        
+        width = self.pre_processor.params['args']['width']
+
         # --- Initialize Background Image ---
         if base_image is None:
             labeled_image = np.zeros((height, width, 3), dtype=np.uint8)  # Black background
@@ -321,16 +320,16 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
 
             labeled_image = base_image.copy()
 
-        # --- Draw Bounding Boxes & Labels ---
-        for obj_id, x_min, y_min, x_max, y_max in rv_labels:
-            # Adjust label to the image
-            # Convert normalized coordinates to pixel values
-            x_min = int(x_min * width)
-            x_max = int(x_max * width)
-            y_min = int(y_min * height)
-            y_max = int(y_max * height)
 
-            # Draw the original bounding box if not too wide
-            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
+        # --- Draw Bounding Boxes & Labels ---
+        for obj_id, xc, yc, w, h in self.post_processor.labels:
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            x_min = int((xc - w / 2) * self.post_processor.width)
+            x_max = int((xc + w / 2) * self.post_processor.width)
+            y_min = int((yc - h / 2) * self.post_processor.height)
+            y_max = int((yc + h / 2) * self.post_processor.height)
+
+            # Draw the original bounding box (Green box)
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
 
         return labeled_image

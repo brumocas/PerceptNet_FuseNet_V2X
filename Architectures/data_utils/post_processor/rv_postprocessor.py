@@ -17,10 +17,10 @@ class RVPostprocessor(BasePostprocessor):
         super(RVPostprocessor, self).__init__(postprocessor_params, train)
         self.fov_up = self.params['args']['fov_up']
         self.fov_down = self.params['args']['fov_down']
-        self.azimuth_resolution = self.params['args']['azimuth_resolution']
+        #self.azimuth_resolution = self.params['args']['azimuth_resolution']
         self.height = self.params['args']['height']
         self.lidar_range = self.params['cav_lidar_range']
-        self.width = int(np.floor(360/self.azimuth_resolution))
+        self.width = self.params['args']['width']
         self.order = self.params['order']
         self.inclination_angles = np.linspace(np.radians(self.fov_up), np.radians(self.fov_down), self.height) # Compute inclination angles for range-view bins
         self.labels = None
@@ -49,6 +49,9 @@ class RVPostprocessor(BasePostprocessor):
 
         # Split wrapped Bboxs
         self.split_wrapped_bboxes()
+
+        # Labels from (x_min, y_min, x_max, y_max) to (xc, yc, w, h)
+        self.change_labels_format()
 
         return {'labels': self.labels}
     
@@ -114,7 +117,11 @@ class RVPostprocessor(BasePostprocessor):
             y_min_norm = y_min / self.height
             y_max_norm = y_max / self.height
 
-            rv_bboxes.append((obj_id, x_min_norm, y_min_norm, x_max_norm, y_max_norm))
+            # Only using car or background for class detection
+            class_id = 0
+
+            # Save Bboxes
+            rv_bboxes.append((class_id, x_min_norm, y_min_norm, x_max_norm, y_max_norm))
 
         # Save normalized projected 3D Bboxes
         self.labels = rv_bboxes
@@ -221,6 +228,27 @@ class RVPostprocessor(BasePostprocessor):
         self.labels = new_labels  # Update labels with the corrected bounding boxes
 
 
+    def change_labels_format(self):
+        """
+        Converts bounding box format from (x_min, y_min, x_max, y_max) to (xc, yc, w, h).
+        
+        Updates:
+        - self.labels: List of normalized 2D bounding boxes.
+        """
+        new_labels = []
+
+        for obj_id, x_min, y_min, x_max, y_max in self.labels:
+            # Compute new format
+            xc = (x_min + x_max) / 2  # Center x
+            yc = (y_min + y_max) / 2  # Center y
+            w = x_max - x_min  # Width
+            h = y_max - y_min  # Height
+
+            new_labels.append((obj_id, xc, yc, w, h))
+        
+        self.labels = new_labels  # Update labels with transformed bounding boxes
+
+
     def view_labels(self, base_image=None):
         """
         Visualize 2D bounding boxes in the Range-View (RV) image.
@@ -245,17 +273,17 @@ class RVPostprocessor(BasePostprocessor):
 
             labeled_image = base_image.copy()
 
-        # --- Draw Bounding Boxes & Labels ---
-        for obj_id, x_min, y_min, x_max, y_max in self.labels:
-            # Adjust label to the image
-            # Convert normalized coordinates to pixel values
-            x_min = int(x_min * self.width)
-            x_max = int(x_max * self.width)
-            y_min = int(y_min * self.height)
-            y_max = int(y_max * self.height)
 
-            # Draw the original bounding box if not too wide
-            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)  # Green box
+        # --- Draw Bounding Boxes & Labels ---
+        for obj_id, xc, yc, w, h in self.labels:
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            x_min = int((xc - w / 2) * self.width)
+            x_max = int((xc + w / 2) * self.width)
+            y_min = int((yc - h / 2) * self.height)
+            y_max = int((yc + h / 2) * self.height)
+
+            # Draw the original bounding box (Green box)
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
 
         return labeled_image
 
