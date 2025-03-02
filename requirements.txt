@@ -6,3 +6,7 @@ jsonfile
 opencv-python
 open3d
 shapely
+ultralytics
+tensorboard
+scikit-learn
+numpy
