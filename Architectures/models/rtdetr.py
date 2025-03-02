@@ -55,7 +55,7 @@ class rtdetr(nn.Module):
 
     def forward(self, x, batch=None):
         """
-        Model forward pass
+        RT.DETR forward pass
 
         Parameters:
         - x: Input model data tensor
@@ -265,11 +265,12 @@ class rtdetr(nn.Module):
             # Save best validation loss model
             if avg_valid_loss < best_valid_loss:
                 best_valid_loss = avg_valid_loss
-                save_path = f'{outf}/best_{summary_name}.pth'
+                save_path = f'{outf}/{summary_name}.pth'
                 torch.save({
                     'epoch': epoch,
                     'model_state_dict': self.state_dict(),
                     'optimizer_state_dict': optimizer.state_dict(),
+                    'optimizer_name' : optimizer.__class__.__name__,
                     'best_valid_loss': best_valid_loss,
             }, save_path)
 
@@ -312,13 +313,16 @@ class rtdetr(nn.Module):
         avg_val_loss = total_val_loss / validation_dataloader.__len__()
         return avg_val_loss
     
-    
-    def get_prediction(self, input):
+
+    def inference(self, input, threshold=0.25):
         """
-        RT-DETR predictionw
+        RT-DETR model inference
 
         Parameters:
         - input: Image for prediction
+        - threshold: Confidence threshold to remove bboxes by score
+
+        Returns:
         """
 
         # Enable prediction mode
@@ -327,4 +331,44 @@ class rtdetr(nn.Module):
         # RT-DETR forward
         bboxes, scores = self.forward(input)
 
-        return bboxes, scores
+        # Filter Bboxes based on the confidence threshold
+
+        # Squeeze scores to match bbox dimensions
+        scores = scores.squeeze(-1)  # Convert from [300, 1] to [300]
+
+        # Filter based on the threshold
+        filtered_indices = scores > threshold
+        filtered_bboxes = bboxes[filtered_indices]
+        filtered_scores = scores[filtered_indices]
+
+        return filtered_bboxes, filtered_scores, filtered_indices
+
+
+    def load(self, weight_path, show_info=True):
+        """
+        RT-DETR saved model loading
+
+        Parameters:
+        - weight_path: Path for the saved weights
+        """
+
+        # Load your checkpoint
+        checkpoint = torch.load(f'{weight_path}')
+
+        # # Load model
+        self.load_state_dict(checkpoint['model_state_dict'])
+
+        # Show model info
+        if show_info is True:
+            # Model number of epochs
+            print("Best epoch:", checkpoint['epoch'])
+
+            # Model best validation loss
+            print("Best validation loss:", checkpoint['best_valid_loss'])
+
+            # Model optimizer
+            print ("Optimizer:",checkpoint['optimizer_name'])
+
+            # Model number of parameters
+            total_params = sum(v.numel() for k, v in checkpoint['model_state_dict'].items())
+            print("Total parameters:", total_params)
