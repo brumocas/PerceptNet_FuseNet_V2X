@@ -36,7 +36,6 @@ def rotate_points_along_z(points, angle):
         points: (B, N, 3 + C)
         angle: (B), radians, angle along z-axis, angle increases x ==> y
     Returns:
-
     """
     points, is_numpy = check_numpy_to_torch(points)
     angle, _ = check_numpy_to_torch(angle)
@@ -53,7 +52,7 @@ def rotate_points_along_z(points, angle):
     points_rot = torch.matmul(points[:, :, 0:3].float(), rot_matrix)
     points_rot = torch.cat((points_rot, points[:, :, 3:]), dim=-1)
     return points_rot.numpy() if is_numpy else points_rot
-
+    
 
 def rotate_points_along_z_2d(points, angle):
     """

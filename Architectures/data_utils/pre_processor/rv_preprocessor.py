@@ -19,10 +19,10 @@ class RVPreprocessor(BasePreprocessor):
         super(RVPreprocessor, self).__init__(preprocess_params, train)
         self.fov_up = self.params['args']['fov_up']
         self.fov_down = self.params['args']['fov_down']
-        self.azimuth_resolution = self.params['args']['azimuth_resolution']
+        #self.azimuth_resolution = self.params['args']['azimuth_resolution']
         self.height = self.params['args']['height']
         self.lidar_range = self.params['cav_lidar_range']
-        self.width = int(np.floor(360/self.azimuth_resolution))
+        self.width = self.params['args']['width']
         self.order = self.params['order']
         self.inclination_angles = np.linspace(np.radians(self.fov_up), np.radians(self.fov_down), self.height) # Compute inclination angles for range-view bins
         self.input = None
@@ -236,13 +236,13 @@ class RVPreprocessor(BasePreprocessor):
         # Needs computation for your own dataset
 
         return {
-            "range": {"min": 4.5168, "max": 119.3169}, 
-            "intensity": {"min": 0.6196, "max": 0.9804}
+            "range": {"min": 2.0280, "max": 120.0383}, 
+            "intensity": {"min": 0.6196, "max": 0.9922}
         }
 
-    
+
     @staticmethod
     def alias(itr):
         """Assigns alias names based on index"""
-        alias_map = {0: 'range', 1: 'intensity'}
+        alias_map = {0: 'range', 1:'intensity'}
         return alias_map.get(itr, f"feature_{itr}")  # Default to feature_X if unknown

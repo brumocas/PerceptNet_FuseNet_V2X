@@ -1,5 +1,7 @@
 Datasets/
 OpenCOOD/
-view_tool/outf/
 __pycache__/
 outf/
+*.pt
+data/
+runs/
