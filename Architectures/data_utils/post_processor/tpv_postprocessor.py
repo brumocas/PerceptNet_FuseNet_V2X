@@ -25,7 +25,7 @@ class TPVPostprocessor(BasePostprocessor):
 
     def project_labels_to_bev(self, object_stack, object_id_stack, ego_id):
         """
-        Projects 3D bounding boxes onto a normalized 2D BEV image.
+        Projects 3D bounding boxes onto a normalized 2D BEV image
         
         Parameters:
         - object_stack: List of object bounding boxes (N, 7) in (x, y, z, l, w, h, yaw) format.
@@ -35,6 +35,7 @@ class TPVPostprocessor(BasePostprocessor):
         Updates:
         - self.labels: Stores normalized 2D bounding boxes in BEV.
         """
+
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size  # Define based on BEV image size
 
@@ -59,9 +60,6 @@ class TPVPostprocessor(BasePostprocessor):
             v = ((y_c - W1) / (W2 - W1) * img_row).astype(int)
             v = img_row - v  # Flip to align with image coordinates
 
-            # TODO: Check BBox rotations
-            # ...
-
             # Compute bounding box min/max
             x_min, x_max = np.min(u), np.max(u)
             y_min, y_max = np.min(v), np.max(v)
@@ -72,7 +70,17 @@ class TPVPostprocessor(BasePostprocessor):
             y_min_norm = y_min / img_row
             y_max_norm = y_max / img_row
 
-            bev_bboxes.append((obj_id, x_min_norm, y_min_norm, x_max_norm, y_max_norm))
+            # Convert to YOLO format: (xc, yc, w, h)
+            xc = (x_min_norm + x_max_norm) / 2.0
+            yc = (y_min_norm + y_max_norm) / 2.0
+            w = x_max_norm - x_min_norm
+            h = y_max_norm - y_min_norm
+
+            # Only using car or background for class detection
+            class_id = 0
+
+            # Append in YOLO format: (obj_id, xc, yc, w, h)
+            bev_bboxes.append((class_id, xc, yc, w, h))
 
         # Save normalized projected 3D Bboxes
         self.labels = bev_bboxes
@@ -80,7 +88,7 @@ class TPVPostprocessor(BasePostprocessor):
 
     def process_labels(self, object_stack, object_id_stack, ego_id):
         """
-        Remove labels that belong to the ego vehicle and eliminate duplicate detections.
+        Remove labels that belong to the ego vehicle and eliminate duplicate detections
 
         Parameters:
         - object_stack: List of detected object bounding boxes (N, 7), 
@@ -112,7 +120,7 @@ class TPVPostprocessor(BasePostprocessor):
 
     def view_labels(self, bev_map=None):
         """
-        Visualize 2D bounding boxes in the BEV image.
+        Visualize 2D bounding boxes in the BEV image
 
         Parameters:
         - bev_map: Optional base image for visualization. If None, a black background is used.
@@ -121,10 +129,10 @@ class TPVPostprocessor(BasePostprocessor):
         - labeled_image: The BEV image with drawn bounding boxes.
         """
 
-        # --- Get Image Size ---
+        # Get Image Size
         img_row, img_col = self.image_size  # Use defined BEV image size
 
-        # --- Initialize Background Image ---
+        # Initialize Background Image 
         if bev_map is None:
             labeled_image = np.zeros((img_row, img_col, 3), dtype=np.uint8)  # Black background
         else:
@@ -139,17 +147,17 @@ class TPVPostprocessor(BasePostprocessor):
             # Get map image with gradient applied
             labeled_image = self.apply_gradient_map(bev_map_normalized)  # Use labeled_image instead of gradient_map
 
-        # --- Draw Bounding Boxes & Labels ---
-        for obj_id, x_min, y_min, x_max, y_max in self.labels:
-            # Convert normalized coordinates to pixel values
-            x_min = int(x_min * img_col)
-            x_max = int(x_max * img_col)
-            y_min = int(y_min * img_row)
-            y_max = int(y_max * img_row)
+        # Draw Bounding Boxes & Labels
+        for obj_id, xc, yc, w, h in self.labels:
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            x_min = int((xc - w / 2) * self.width)
+            x_max = int((xc + w / 2) * self.width)
+            y_min = int((yc - h / 2) * self.height)
+            y_max = int((yc + h / 2) * self.height)
 
             # Generate a unique color for each object ID
             color = (0, 255, 0)  # Default green
-
+            
             # Draw bounding box with a thicker line
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), color, 1)  # Increase thickness
             
@@ -160,8 +168,11 @@ class TPVPostprocessor(BasePostprocessor):
     def apply_gradient_map(map_data):
         """
         Create a colormap for gradient (using OpenCV's COLORMAP_JET which gives a blue to red gradient)
-        """
 
+        Returns:
+        gradient_map: (w, h) gradient map array from 0 to 255 
+        """
+        
         # Ensure the map is in the range [0, 255]
         map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
         
@@ -170,5 +181,3 @@ class TPVPostprocessor(BasePostprocessor):
         gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
 
         return gradient_map
-
-# TODO: Postprocess data after model inference

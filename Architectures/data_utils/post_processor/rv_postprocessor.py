@@ -286,5 +286,3 @@ class RVPostprocessor(BasePostprocessor):
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
 
         return labeled_image
-
-# TODO: Postprocess data after model inference

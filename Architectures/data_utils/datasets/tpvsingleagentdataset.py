@@ -111,10 +111,10 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
         unique_indices = list(np.array(unique_indices)[range_mask])
 
-        # Project 3D LiDAR data to 2D Range-View (RV) image
+        # Project 3D LiDAR data to 2D TPV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack)
 
-        # Project 3D Objects (Augmented) to 2D Range-View (RV) image
+        # Project 3D Objects (Augmented) to 2D TPV image
         self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
                                                     np.array(object_id_stack)[range_mask], 
                                                     ego_id)
@@ -132,15 +132,13 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         """
         Project the lidar and bbx to ego space first, and then do clipping.
 
-        Parameters
-        ----------
+        Parameters:
         selected_cav_base : dict
             The dictionary contains a single CAV's raw information.
         ego_pose : list
             The ego vehicle lidar pose under world coordinate.
 
-        Returns
-        -------
+        Returns:
         selected_cav_processed : dict
             The dictionary contains the cav's processed information.
         """
@@ -220,14 +218,11 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
 
     def visualize(self, idx, outf):
         """
-        Visualizes the BEV input and labels from a given dataset index.
+        Saves an image of the TPV input and labels from a given dataset index.
 
         Parameters:
         - idx: Index of the dataset sample.
         - outf: Output folder to save visualization results.
-
-        Saves:
-        - Label image in 'outf/labels/scene{idx}.png'.
         """
 
         # Retrieve the Range-View input and labels
@@ -235,31 +230,40 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         tpv_input = ego_data['tpv_dict']
         tpv_labels = ego_data['label_dict']
 
+        # Ensure output directory exists
+        os.makedirs(outf, exist_ok=True)
+
         # Define output filenames
         name = f"scene_{idx}"
 
         # Visualize and save labels
-        bev_map_labeled = self.view_labels(tpv_labels, tpv_input[0])
+        self.view_labels(tpv_labels, tpv_input[0], outf=os.path.join(outf, "label/"), name=name)
 
-        # Save bev map labeled image
-        cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), bev_map_labeled)
+        # View Bev map and save
+        self.pre_processor.view_map('bev', outf=os.path.join(outf, "bev/"), name=name)
+
+        # View front map and save
+        self.pre_processor.view_map('front', outf=os.path.join(outf, "front/"), name=name)
+
+        # View side map and save
+        self.pre_processor.view_map('side', outf=os.path.join(outf, "side/"), name=name)
 
 
-    def view_labels(self, tpv_labels, bev_map=None):
+    def view_labels(self, tpv_labels, bev_map=None, outf="outf", name=None):
         """
-        Visualize 2D bounding boxes in the BEV image.
+        Saves an image of the TPV label from a given map.
 
         Parameters:
+        - tpv_labels: (N, 5) Array with the bev map labels.
         - bev_map: Optional base image for visualization. If None, a black background is used.
-
-        Returns:
-        - labeled_image: The BEV image with drawn bounding boxes.
+        - outf: Output folder.
+        - name: Labeled map save name.
         """
 
-        # --- Get Image Size ---
+        # Get Image Size
         img_row, img_col = self.post_processor.image_size  # Use defined BEV image size
 
-        # --- Initialize Background Image ---
+        # Initialize Background Image
         if bev_map is None:
             labeled_image = np.zeros((img_row, img_col, 3), dtype=np.uint8)  # Black background
         else:
@@ -274,23 +278,30 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
             # Get map image with gradient applied
             labeled_image = self.apply_gradient_map(bev_map_normalized)  # Use labeled_image instead of gradient_map
 
-        # --- Draw Bounding Boxes & Labels ---
-        for obj_id, x_min, y_min, x_max, y_max in tpv_labels:
-            # Convert normalized coordinates to pixel values
-            x_min = int(x_min * img_col)
-            x_max = int(x_max * img_col)
-            y_min = int(y_min * img_row)
-            y_max = int(y_max * img_row)
+        # Draw Bounding Boxes & Labels
+        for obj_id, xc, yc, w, h in tpv_labels:
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            x_min = int((xc - w / 2) * self.post_processor.width)
+            x_max = int((xc + w / 2) * self.post_processor.width)
+            y_min = int((yc - h / 2) * self.post_processor.height)
+            y_max = int((yc + h / 2) * self.post_processor.height)
 
             # Generate a unique color for each object ID
             color = (0, 255, 0)  # Default green
 
             # Draw bounding box with a thicker line
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), color, 1)  # Increase thickness
-            
-        return labeled_image  # Ensure this is always defined
-    
 
+        # Ensure output directory exists
+        os.makedirs(outf, exist_ok=True)
+        
+        # Save labeled image
+        if name is not None:
+            cv2.imwrite(os.path.join(outf, f"{name}.png"), labeled_image)
+        else:
+            cv2.imwrite(os.path.join(outf, f"label_example.png"), labeled_image)
+    
+    
     @staticmethod
     def apply_gradient_map(map_data):
         """
