@@ -76,8 +76,11 @@ class TPVPostprocessor(BasePostprocessor):
             w = x_max_norm - x_min_norm
             h = y_max_norm - y_min_norm
 
+            # Only using car or background for class detection
+            class_id = 0
+
             # Append in YOLO format: (obj_id, xc, yc, w, h)
-            bev_bboxes.append((obj_id, xc, yc, w, h))
+            bev_bboxes.append((class_id, xc, yc, w, h))
 
         # Save normalized projected 3D Bboxes
         self.labels = bev_bboxes

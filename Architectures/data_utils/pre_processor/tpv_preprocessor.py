@@ -66,7 +66,7 @@ class TPVPreprocessor(BasePreprocessor):
         self.input_mask = np.array([self.bev_mask, self.front_mask, self.side_mask])
 
         # Normalize input data
-        #self.normalize()
+        self.normalize()
 
         # Return dict with data
         return {
