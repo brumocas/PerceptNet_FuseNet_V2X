@@ -10,34 +10,33 @@ from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from hypes_yaml.yaml_utils import *
 
 # Params
+SUMMARY_NAME = 'tpv_train_cart'
 NUM_CLASSES = 1
 NUM_CHANNELS= 3
-BATCH_SIZE = 2
-LR = 3e-4
+BATCH_SIZE = 64
+NUM_WORKERS = 12
+SEED = 42
+LR = 1e-4
 OUTF= 'runs/'
-NUM_EPOCHS = 10
-SUMMARY_NAME = 'tpv_train_cart'
+NUM_EPOCHS = 1
 
 
 def define_seed():
     """
     Define random seed
     """
-    # Set the seed value
-    seed = 42
-
     # For Python's built-in random module
-    random.seed(seed)
+    random.seed(SEED)
 
     # For NumPy
-    np.random.seed(seed)
+    np.random.seed(SEED)
 
     # For PyTorch (CPU)
-    torch.manual_seed(seed)
+    torch.manual_seed(SEED)
 
     # For PyTorch (GPU)
-    torch.cuda.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+    torch.cuda.manual_seed(SEED)
+    torch.cuda.manual_seed_all(SEED)
 
 
 def train_loop(train_dl, valid_dl, summary_name='test'):
@@ -88,12 +87,15 @@ if __name__ == '__main__':
     #-----------------------------------Train------------------------------#
 
     # Load datasets
+    print("Loading datasets ...")
     train = TPVSingleAgentDataset(params=parsed_data, train=True)
     valid = TPVSingleAgentDataset(params=parsed_data, train=False)
 
     # Configure dataloaders
-    train_dl = DataLoader(train, batch_size=BATCH_SIZE, collate_fn=train.collate_batch)
-    valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch)
+    print("Creating dataloaders ...")
+    train_dl = DataLoader(train, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=True, num_workers=NUM_WORKERS)
+    valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=True, num_workers=NUM_WORKERS)
 
     # Train
+    print(f"Starting {SUMMARY_NAME} training ...")
     train_loop(train_dl, valid_dl, summary_name=SUMMARY_NAME)
