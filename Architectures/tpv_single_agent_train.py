@@ -14,11 +14,11 @@ SUMMARY_NAME = 'tpv_train_cart'
 NUM_CLASSES = 1
 NUM_CHANNELS= 3
 BATCH_SIZE = 64
-NUM_WORKERS = 8
+NUM_WORKERS = 12
 SEED = 42
 LR = 1e-4
 OUTF= 'runs/'
-NUM_EPOCHS = 30
+NUM_EPOCHS = 1
 
 
 def define_seed():

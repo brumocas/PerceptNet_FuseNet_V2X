@@ -15,9 +15,9 @@ NUM_CHANNELS= 2
 BATCH_SIZE = 16
 NUM_WORKERS = 12
 SEED = 42
-LR = 3e-4
+LR = 1e-4
 OUTF= 'runs/'
-NUM_EPOCHS = 20
+NUM_EPOCHS = 1
 
 
 def define_seed():
