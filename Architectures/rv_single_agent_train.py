@@ -12,12 +12,12 @@ from hypes_yaml.yaml_utils import *
 # Params
 NUM_CLASSES = 1
 NUM_CHANNELS= 2
-BATCH_SIZE = 64
-NUM_WORKERS = 8
+BATCH_SIZE = 16
+NUM_WORKERS = 12
 SEED = 42
-LR = 1e-4
+LR = 3e-4
 OUTF= 'runs/'
-NUM_EPOCHS = 30
+NUM_EPOCHS = 20
 
 
 def define_seed():
@@ -86,6 +86,9 @@ if __name__ == '__main__':
     #-----------------------------------Train1------------------------------#
     # With no interpolation
 
+    # Change parsed_data
+    parsed_data['preprocess']['interpolated'] = False
+
     # Load datasets
     print("Loading datasets ...")
     train = RvSingleAgentDataset(params=parsed_data, train=True)
@@ -118,5 +121,5 @@ if __name__ == '__main__':
     valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=False, num_workers=NUM_WORKERS)
 
     # Train
-    print("Starting rv_train_interpolation ...")
-    train_loop(train_dl, valid_dl, summary_name='rv_train_interpolation')
+    print("Starting rv_train_interpolated ...")
+    train_loop(train_dl, valid_dl, summary_name='rv_train_interpolated')
