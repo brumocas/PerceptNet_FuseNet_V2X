@@ -12,31 +12,30 @@ from hypes_yaml.yaml_utils import *
 # Params
 NUM_CLASSES = 1
 NUM_CHANNELS= 2
-BATCH_SIZE = 2
+BATCH_SIZE = 64
+NUM_WORKERS = 8
+SEED = 42
 LR = 1e-4
 OUTF= 'runs/'
-NUM_EPOCHS = 1
+NUM_EPOCHS = 30
 
 
 def define_seed():
     """
     Define random seed
     """
-    # Set the seed value
-    seed = 42
-
     # For Python's built-in random module
-    random.seed(seed)
+    random.seed(SEED)
 
     # For NumPy
-    np.random.seed(seed)
+    np.random.seed(SEED)
 
     # For PyTorch (CPU)
-    torch.manual_seed(seed)
+    torch.manual_seed(SEED)
 
     # For PyTorch (GPU)
-    torch.cuda.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+    torch.cuda.manual_seed(SEED)
+    torch.cuda.manual_seed_all(SEED)
 
 
 def train_loop(train_dl, valid_dl, summary_name='test'):
@@ -88,14 +87,17 @@ if __name__ == '__main__':
     # With no interpolation
 
     # Load datasets
+    print("Loading datasets ...")
     train = RvSingleAgentDataset(params=parsed_data, train=True)
     valid = RvSingleAgentDataset(params=parsed_data, train=False)
 
     # Configure dataloaders
-    train_dl = DataLoader(train, batch_size=BATCH_SIZE, collate_fn=train.collate_batch)
-    valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch)
+    print("Creating dataloaders ...")
+    train_dl = DataLoader(train, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=True, num_workers=NUM_WORKERS)
+    valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=False, num_workers=NUM_WORKERS)
 
     # Train
+    print("Starting rv_train ...")
     train_loop(train_dl, valid_dl, summary_name='rv_train')
 
     
@@ -106,8 +108,15 @@ if __name__ == '__main__':
     parsed_data['preprocess']['interpolated'] = True
 
     # Load datasets
+    print("Loading datasets ...")
     train = RvSingleAgentDataset(params=parsed_data, train=True)
     valid = RvSingleAgentDataset(params=parsed_data, train=False)
 
+    # Configure dataloaders
+    print("Creating dataloaders ...")
+    train_dl = DataLoader(train, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=True, num_workers=NUM_WORKERS)
+    valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=False, num_workers=NUM_WORKERS)
+
     # Train
+    print("Starting rv_train_interpolation ...")
     train_loop(train_dl, valid_dl, summary_name='rv_train_interpolation')
