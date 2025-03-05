@@ -17,7 +17,7 @@ preprocess:
   core_method: 'TPVPreprocessor'
   args:
     width: &width 640 # Width of the inputs
-    height: &height 256 # Height of the inputs 
+    height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
   feature: 'distance' # distance or intensity

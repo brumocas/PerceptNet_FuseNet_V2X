@@ -189,6 +189,9 @@ class rtdetr(nn.Module):
         # Disable prediction mode
         self.predict = False
 
+        # Enable training mode
+        self.set_trainable()
+
         # Variable to save best valid loss value
         best_valid_loss = float('inf')
 
@@ -200,9 +203,6 @@ class rtdetr(nn.Module):
 
         for epoch in range(num_epochs):
             total_train_loss = 0  # Track total training loss
-            
-            # Enable training mode
-            self.set_trainable()
 
             # Training Loop with tqdm progress bar
             train_loader = tqdm(train_dataloader, desc=f"Epoch {epoch+1}/{num_epochs} [Training]", leave=True)

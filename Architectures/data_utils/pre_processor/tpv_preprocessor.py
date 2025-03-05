@@ -134,7 +134,7 @@ class TPVPreprocessor(BasePreprocessor):
         self.bev_map = bev_map
 
 
-    def project_points_to_front_map(self, points,):
+    def project_points_to_front_map(self, points):
         """
         Create a FRONT (y, z) projection given the PCD
 
@@ -148,49 +148,52 @@ class TPVPreprocessor(BasePreprocessor):
 
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
+        img_row_aux = 128  # Temporary reduced row size
 
         # Define scaling factors
         range_y = W2 - W1
         range_z = H2 - H1
         scale_y = img_col / range_y
-        scale_z = img_row / range_z
-        scale_z = scale_z/3 # Parameter to correct deformation
+        scale_z = img_row_aux / range_z  # Use img_row_aux instead of img_row
 
         # Create an empty front map initialized to -inf
-        front_map = np.full((img_row, img_col), -np.inf)
+        front_map = np.full((img_row_aux, img_col), -np.inf)
 
         # Compute front-view coordinates
         u = ((points[:, 1] - W1) * scale_y).astype(int)
         v = ((points[:, 2] - H1) * scale_z).astype(int)
 
         # Flip y-axis to align with image coordinates
-        v = img_row - v
+        v = img_row_aux - v  # Use img_row_aux here
 
         # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
+        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
 
         # Apply the mask to filter points and extract intensity
         filtered_points = points[mask]
         u = u[mask]
         v = v[mask]
 
-        if self.feature_params=='distance':
+        if self.feature_params == 'distance':
             feature = filtered_points[:, 0]  # Extract distance values for the filtered points
-        elif self.feature_params=='intensity':
+        elif self.feature_params == 'intensity':
             feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
 
         # Set intensity values for the front map (Max intensity or distance of the point to the projection)
         for i in range(len(u)):
-            front_map[v[i], u[i]] = max(front_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs
-        
+            front_map[v[i], u[i]] = max(front_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs  
+
         # Remove -inf values
         front_map[front_map == -np.inf] = 0
 
-        # Update values
-        self.front_mask[v, u] = 1
-        self.front_map = front_map
+        # **Pad with zeros** to match `img_row`
+        padding_size = img_row - img_row_aux
+        self.front_map = np.pad(front_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
 
-   
+        # Ensure `front_mask` is updated
+        self.front_mask = (self.front_map > 0).astype(int)
+
+
     def project_points_to_side_map(self, points):
         """
         Create a SIDE (x, z) projection given the PCD
@@ -205,47 +208,51 @@ class TPVPreprocessor(BasePreprocessor):
 
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
+        img_row_aux = 128  # Temporary reduced row size
 
         # Define scaling factors
         range_x = L2 - L1
         range_z = H2 - H1
         scale_x = img_col / range_x
-        scale_z = img_row / range_z
-        scale_z = scale_z / 1.5 # Parameter to correct deformation
+        scale_z = img_row_aux / range_z  # Use img_row_aux instead of img_row
 
-        # Create an empty front map initialized to -inf
-        side_map = np.full((img_row, img_col), -np.inf)
+        # Create an empty side map initialized to -inf
+        side_map = np.full((img_row_aux, img_col), -np.inf)
 
         # Compute side-view coordinates
         u = ((points[:, 0] - L1) * scale_x).astype(int)
         v = ((points[:, 2] - H1) * scale_z).astype(int)
 
         # Flip y-axis to align with image coordinates
-        v = img_row - v
+        v = img_row_aux - v  # Use img_row_aux here
 
         # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
+        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
 
         # Apply the mask to filter points and extract intensity
         filtered_points = points[mask]
         u = u[mask]
         v = v[mask]
-        
-        if self.feature_params=='distance':
+
+        if self.feature_params == 'distance':
             feature = filtered_points[:, 1]  # Extract distance values for the filtered points
-        elif self.feature_params=='intensity':
+        elif self.feature_params == 'intensity':
             feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
 
-        # Set intensity values for the side map (Max intensity or intensity of the point)
+        # Set intensity values for the side map (Max intensity or distance of the point)
         for i in range(len(u)):
-            side_map[v[i], u[i]] = max(side_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs
+            side_map[v[i], u[i]] = max(side_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs  
 
         # Remove -inf values
         side_map[side_map == -np.inf] = 0
 
-        # Update values
-        self.side_mask[v, u] = 1
-        self.side_map = side_map
+        # **Pad with zeros** to match `img_row`
+        padding_size = img_row - img_row_aux
+        self.side_map = np.pad(side_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
+
+        # Ensure `side_mask` is updated
+        self.side_mask = (self.side_map > 0).astype(int)
+
 
 
     def view_map(self, map='bev', outf='outf/', name=None):
