@@ -13,8 +13,8 @@ from hypes_yaml.yaml_utils import *
 SUMMARY_NAME = 'tpv_train_cart'
 NUM_CLASSES = 1
 NUM_CHANNELS= 3
-BATCH_SIZE = 64
-NUM_WORKERS = 12
+BATCH_SIZE = 2 # 128 in the server
+NUM_WORKERS = 8 # 16 in the server
 SEED = 42
 LR = 1e-4
 OUTF= 'runs/'
@@ -48,14 +48,17 @@ def train_loop(train_dl, valid_dl, summary_name='test'):
     rtdetr_model = rtdetr('rtdetr-x.pt', nc=NUM_CLASSES, input_channels=NUM_CHANNELS).to(device)
     
     # Optimizer
-    optimizer = torch.optim.AdamW(rtdetr_model.parameters(), lr=LR)
+    #optimizer = torch.optim.Adam(rtdetr_model.parameters(), lr=LR, weight_decay=1e-3)
+    #optimizer = torch.optim.AdamW(rtdetr_model.parameters(), lr=LR, weight_decay=1e-3)
+    optimizer = torch.optim.SGD(rtdetr_model.parameters(), lr=LR, weight_decay=1e-3, momentum=0.9)
+
 
     # Learning rate scheduler
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
         mode='min',
         factor=0.5,
-        patience=2,
+        patience=3,
         verbose=True
     )
 
