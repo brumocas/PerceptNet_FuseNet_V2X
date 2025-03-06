@@ -50,11 +50,13 @@ data_augment:
 model:
   name: 'RT-DETR'
   args:
-    num_classes: 1
-    num_channels: 3
-    seed: 42
-    batch_size: 4 # 64 in the server
-    num_workers: 8 # 16 in the server
-    threshold: 0.25 
-    summary_name: 'tpv_train_cart'  
-    saved_outf: 'runs_server/'
+    num_classes: 1 # Model number of classes
+    num_channels: 3 # Input model number of channels
+    seed: 42 # Random seed
+    batch_size: 2 # Batch size
+    num_workers: 8 # Dataloader number of workers
+    lr: 1e-4 # Learning rate
+    epochs: 10 # Training number of epochs
+    threshold: 0.25 # Confidence threshold
+    summary_name: 'tpv_train_cart' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
