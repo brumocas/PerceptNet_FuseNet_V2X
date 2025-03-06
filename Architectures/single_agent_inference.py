@@ -15,68 +15,65 @@ from hypes_yaml.yaml_utils import load_yaml
 
 
 class ObjectDetectionInference:
-    def __init__(self, yaml_file_path, device=None, threshold=0.25, outf='outf/'):
+    def __init__(self, yaml_file_path):
         self.yaml_file_path = yaml_file_path
-        self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.threshold = threshold
-        self.parsed_data = None
-        self.name = None
-        self.model = None
-        self.dataset = None
-        self.train_dl = None
-        self.valid_dl = None
-        self.test_dl = None
-        self.parse_yaml()
-        self.outf = f"{outf}{self.name}/inference"
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU or CPU
 
+        # Parse yaml data
+        self.parsed_data = load_yaml(self.yaml_file_path) 
 
-    def parse_yaml(self):
-        """Parse YAML config file and initialize settings."""
-        self.parsed_data = load_yaml(self.yaml_file_path)
+        # Output folder
+        self.outf = self.parsed_data['model']['args']['saved_outf']  
 
-        # Set random seeds for reproducibility
-        SEED = self.parsed_data['model']['args']['seed']
-        random.seed(SEED)
-        np.random.seed(SEED)
-        torch.manual_seed(SEED)
-        torch.cuda.manual_seed(SEED)
-        torch.cuda.manual_seed_all(SEED)
-
-        # Load model architecture name
+        # Sets random seed for reproducibility
+        self.seed = self.parsed_data['model']['args']['seed'] 
+        self.set_seed() 
+        
+        # Architecture name
         self.name = self.parsed_data['name']
-        print(f"Inference {self.name} architecture")
+        print(f"Inferencing {self.name} architecture")
 
-        # Initialize dataset class based on configuration
+        # Get corresponding dataset class
         self.get_dataset()
 
         # Load datasets
-        train = self.dataset(params=self.parsed_data, train=True)
-        valid = self.dataset(params=self.parsed_data, train=False)
+        self.train = self.dataset(params=self.parsed_data, train=True)
+        self.valid = self.dataset(params=self.parsed_data, train=False)
         self.parsed_data['validate_dir'] = self.parsed_data['test_dir']
-        test = self.dataset(params=self.parsed_data, train=False)
+        self.test = self.dataset(params=self.parsed_data, train=False)
 
         # DataLoader parameters
-        BATCH_SIZE = self.parsed_data['model']['args']['batch_size']
-        NUM_WORKERS = self.parsed_data['model']['args']['num_workers']
-        self.train_dl = DataLoader(train, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=True, num_workers=NUM_WORKERS)
-        self.valid_dl = DataLoader(valid, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=False, num_workers=NUM_WORKERS)
-        self.test_dl = DataLoader(test, batch_size=BATCH_SIZE, collate_fn=train.collate_batch, shuffle=False, num_workers=NUM_WORKERS)
+        self.batch_size = self.parsed_data['model']['args']['batch_size']
+        self.num_workers = self.parsed_data['model']['args']['num_workers']
+        self.train_dl = DataLoader(self.train, batch_size=self.batch_size, collate_fn=self.train.collate_batch, shuffle=True, num_workers=self.num_workers)
+        self.valid_dl = DataLoader(self.valid, batch_size=self.batch_size, collate_fn=self.valid.collate_batch, shuffle=False, num_workers=self.num_workers)
+        self.test_dl = DataLoader(self.test, batch_size=self.batch_size, collate_fn=self.test.collate_batch, shuffle=False, num_workers=self.num_workers)
 
-        # Load model parameters
-        NUM_CLASSES = self.parsed_data['model']['args']['num_classes']
-        NUM_CHANNELS = self.parsed_data['model']['args']['num_channels']
-
-        self.model = rtdetr('rtdetr-x.pt', nc=NUM_CLASSES, input_channels=NUM_CHANNELS).to(self.device)
+        # Create model
+        self.num_classes = self.parsed_data['model']['args']['num_classes']
+        self.num_channels = self.parsed_data['model']['args']['num_channels']
+        self.threshold  = self.parsed_data['model']['args']['threshold']
+        self.lr = self.parsed_data['model']['args']['lr']
+        self.num_epochs = self.parsed_data['model']['args']['epochs']
+        self.summary_name = self.parsed_data['model']['args']['summary_name']
+        self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
         # Load saved model weights
-        SUMMARY_NAME = self.parsed_data['model']['args']['summary_name']
-        SAVED_OUTF = self.parsed_data['model']['args']['saved_outf']
-        saved_path = f'{SAVED_OUTF}/{SUMMARY_NAME}.pth'
+        saved_path = f'{self.outf}/{self.summary_name}.pth'
 
         # Ensure the model is loaded correctly
         if not os.path.exists(saved_path):
             raise FileNotFoundError(f"Model weights file not found: {saved_path}")
         self.model.load(saved_path)
+
+
+    def set_seed(self):
+        """Set random seed for reproducibility"""
+        random.seed(self.seed)
+        np.random.seed(self.seed)
+        torch.manual_seed(self.seed)
+        torch.cuda.manual_seed(self.seed)
+        torch.cuda.manual_seed_all(self.seed)
 
 
     def get_dataset(self):
@@ -88,8 +85,9 @@ class ObjectDetectionInference:
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")  
         
-    def inference(self, dataloader, num_inferences):
 
+    def inference(self, dataloader, num_inferences):
+    
         self.model.set_eval()
         self.model.predict = True
         
@@ -127,7 +125,6 @@ class ObjectDetectionInference:
                     # Save the labeled image
                     cv2.imwrite(f"{self.outf}/scene_{i}.png", labeled_image)
                 
-
 
     def view_labels(self, preds, gts, base_image=None):
         """
@@ -180,23 +177,17 @@ class ObjectDetectionInference:
 
 def parse_args():
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description="Object Detection Model Evaluator")
+    parser = argparse.ArgumentParser(description="Object Detection Model Inference")
     parser.add_argument(
         "--config", 
         required=True, 
         help="Path to the YAML configuration file (e.g., '../Architectures/hypes_yaml/tpv_single_agent.yaml')"
     )
     parser.add_argument(
-        "--threshold", 
-        type=float, 
-        default=0.25, 
-        help="Threshold for object detection predictions (default: 0.25)"
-    )
-    parser.add_argument(
         "--num_inferences", 
         type=int, 
-        default=200, 
-        help="Number of inference steps to run (default: 10)"
+        default=50, 
+        help="Number of inference steps to run"
     )
     return parser.parse_args()
 
@@ -205,8 +196,8 @@ if __name__ == '__main__':
     # Parse command-line arguments
     args = parse_args()
 
-    # Initialize evaluator with YAML configuration and threshold
-    evaluator = ObjectDetectionInference(yaml_file_path=args.config, threshold=args.threshold, outf='outf/')
+    # Initialize inference with YAML configuration and threshold
+    evaluator = ObjectDetectionInference(yaml_file_path=args.config)
 
     # Run inference
-    evaluator.inference(evaluator.test_dl, args.num_inferences)
+    evaluator.inference(evaluator.train_dl, args.num_inferences)
