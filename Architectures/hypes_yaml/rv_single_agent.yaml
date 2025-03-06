@@ -1,6 +1,7 @@
 name: rv_single_agent
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
 
 # yaml parser to use
 yaml_parser: "load_rv_params"
@@ -52,3 +53,19 @@ data_augment:
 
   - NAME: random_world_scaling
     WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+
+
+# model params-related
+model:
+  name: 'RT-DETR'
+  args:
+    num_classes: 1 # Model number of classes
+    num_channels: 2 # Input model number of channels
+    seed: 42 # Random seed
+    batch_size: 2 # Batch size
+    num_workers: 8 # Dataloader number of workers
+    lr: 1e-4 # Learning rate
+    epochs: 10 # Training number of epochs
+    threshold: 0.25 # Confidence threshold
+    summary_name: 'rv_train' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)

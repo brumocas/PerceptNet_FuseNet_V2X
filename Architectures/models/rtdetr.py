@@ -189,9 +189,6 @@ class rtdetr(nn.Module):
         # Disable prediction mode
         self.predict = False
 
-        # Enable training mode
-        self.set_trainable()
-
         # Variable to save best valid loss value
         best_valid_loss = float('inf')
 
@@ -203,6 +200,9 @@ class rtdetr(nn.Module):
 
         for epoch in range(num_epochs):
             total_train_loss = 0  # Track total training loss
+
+            # Enable training mode
+            self.set_trainable()
 
             # Training Loop with tqdm progress bar
             train_loader = tqdm(train_dataloader, desc=f"Epoch {epoch+1}/{num_epochs} [Training]", leave=True)
@@ -237,6 +237,7 @@ class rtdetr(nn.Module):
 
                 # Backward pass with gradient scaling
                 scaler.scale(loss).backward()
+                torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)  # Clip gradients
                 scaler.step(optimizer)
                 scaler.update()
 
@@ -314,8 +315,9 @@ class rtdetr(nn.Module):
         return avg_val_loss
     
 
+    """ 
     def inference(self, input, threshold=0.25):
-        """
+
         RT-DETR model inference
 
         Parameters:
@@ -323,7 +325,7 @@ class rtdetr(nn.Module):
         - threshold: Confidence threshold to remove bboxes by score
 
         Returns:
-        """
+        
 
         # Enable prediction mode
         self.predict = True
@@ -342,6 +344,7 @@ class rtdetr(nn.Module):
         filtered_scores = scores[filtered_indices]
 
         return filtered_bboxes, filtered_scores, filtered_indices
+    """
 
 
     def load(self, weight_path, show_info=True):
