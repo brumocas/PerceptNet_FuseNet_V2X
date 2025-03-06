@@ -1,6 +1,7 @@
 name: rv_single_agent
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
 
 # yaml parser to use
 yaml_parser: "load_rv_params"
@@ -52,3 +53,17 @@ data_augment:
 
   - NAME: random_world_scaling
     WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+
+
+# model params-related
+model:
+  name: 'RT-DETR'
+  args:
+    num_classes: 1
+    num_channels: 2
+    seed: 42
+    batch_size: 4 # 64 in the server
+    num_workers: 8 # 16 in the server
+    threshold: 0.25 
+    summary_name: 'rv_train'  
+    saved_outf: 'runs_server/'
