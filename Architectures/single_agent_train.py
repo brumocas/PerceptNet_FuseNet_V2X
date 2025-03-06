@@ -20,7 +20,7 @@ class ObjectDetectionTrainer:
         self.parsed_data = load_yaml(self.yaml_file_path) 
 
         # Output folder
-        self.outf = self.parsed_data['model']['args']['saved_outf']  
+        self.saved_outf = self.parsed_data['model']['args']['saved_outf']  
 
         # Sets random seed for reproducibility
         self.seed = self.parsed_data['model']['args']['seed'] 
@@ -97,7 +97,7 @@ class ObjectDetectionTrainer:
             optimizer=optimizer,
             scheduler=scheduler,
             num_epochs=self.num_epochs,
-            outf=self.outf,
+            outf=self.saved_outf,
             summary_name=self.summary_name
         )
 

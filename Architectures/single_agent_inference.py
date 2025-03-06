@@ -23,7 +23,7 @@ class ObjectDetectionInference:
         self.parsed_data = load_yaml(self.yaml_file_path) 
 
         # Output folder
-        self.outf = self.parsed_data['model']['args']['saved_outf']  
+        self.saved_outf = self.parsed_data['model']['args']['saved_outf']  
 
         # Sets random seed for reproducibility
         self.seed = self.parsed_data['model']['args']['seed'] 
@@ -59,7 +59,7 @@ class ObjectDetectionInference:
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
         # Load saved model weights
-        saved_path = f'{self.outf}/{self.summary_name}.pth'
+        saved_path = f'{self.saved_outf}/{self.summary_name}.pth'
 
         # Ensure the model is loaded correctly
         if not os.path.exists(saved_path):
@@ -123,7 +123,7 @@ class ObjectDetectionInference:
                     print(f"Scene{i}...")
                     labeled_image = self.view_labels(preds, gts, img[0].cpu().numpy())
                     # Save the labeled image
-                    cv2.imwrite(f"{self.outf}/scene_{i}.png", labeled_image)
+                    cv2.imwrite(f"outf/{self.name}/inference/scene_{i}.png", labeled_image)
                 
 
     def view_labels(self, preds, gts, base_image=None):
@@ -200,4 +200,4 @@ if __name__ == '__main__':
     evaluator = ObjectDetectionInference(yaml_file_path=args.config)
 
     # Run inference
-    evaluator.inference(evaluator.train_dl, args.num_inferences)
+    evaluator.inference(evaluator.test_dl, args.num_inferences)
