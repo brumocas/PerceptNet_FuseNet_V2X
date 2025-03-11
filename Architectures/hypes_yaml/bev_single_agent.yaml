@@ -1,0 +1,59 @@
+name: bev_single_agent
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
+#test_dir: "../Datasets/OPV2V/test_culver_city"
+
+# yaml parser to use
+yaml_parser: "load_tpv_params" # Same as tpv_load_params
+
+
+# preprocess-related
+preprocess:
+  # options: BEVPreprocessor
+  core_method: 'BEVPreprocessor'
+  args:
+    width: &width 640 # Width of the inputs
+    height: &height 640 # Height of the inputs 
+  order: &order 'hwl' # hwl or lwh
+  cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
+
+
+# postprocess-related
+postprocess:
+  # options: BEVPostprocessor
+  core_method: 'BEVPostprocessor'
+  args:
+    width: *width 
+    height: *height
+  cav_lidar_range: *cav_lidar
+  order: *order
+  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+
+
+# data augmentation-related
+data_augment:
+  - NAME: random_world_flip
+    ALONG_AXIS_LIST: [ 'x' ]
+
+  - NAME: random_world_rotation
+    WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+
+  - NAME: random_world_scaling
+    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+
+
+# model params-related
+model:
+  name: 'RT-DETR'
+  args:
+    num_classes: 1 # Model number of classes
+    num_channels: 3 # Input model number of channels
+    seed: 42 # Random seed
+    batch_size: 8 # Batch size
+    num_workers: 8 # Dataloader number of workers
+    lr: 1e-3 # Learning rate
+    epochs: 30 # Training number of epochs
+    threshold: 0.25 # Confidence threshold
+    summary_name: 'bev_train_1' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)

@@ -7,10 +7,6 @@ test_dir: "../Datasets/OPV2V/test"
 yaml_parser: "load_rv_params"
 
 
-# Only consider CAVs within a certain distance to Ego
-max_distance_to_ego: 70 # Default is 70m in OPV2V
-
-
 # preprocess-related
 preprocess:
   # options: RVPreprocessor
@@ -62,10 +58,10 @@ model:
     num_classes: 1 # Model number of classes
     num_channels: 2 # Input model number of channels
     seed: 42 # Random seed
-    batch_size: 2 # Batch size
+    batch_size: 8 # Batch size
     num_workers: 8 # Dataloader number of workers
-    lr: 1e-4 # Learning rate
-    epochs: 10 # Training number of epochs
+    lr: 1e-3 # Learning rate
+    epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
     summary_name: 'rv_train' # Training summary name
-    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
+    saved_outf: 'runs_server/' # Output for the saved model (train/inference and eval)

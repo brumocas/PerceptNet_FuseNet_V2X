@@ -237,7 +237,7 @@ class rtdetr(nn.Module):
 
                 # Backward pass with gradient scaling
                 scaler.scale(loss).backward()
-                torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)  # Clip gradients
+                torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=0.1)  # Clip gradients
                 scaler.step(optimizer)
                 scaler.update()
 

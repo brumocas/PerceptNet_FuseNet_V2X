@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class TPVSingleAgentDataset(basedataset.BaseDataset):
     """
-    This dataset is used for Single Agent perception under Range-View (RV) projections, where is only used the Ego vehicle for the detections.
+    This dataset is used for Single Agent perception under TPV projections, where is only used the Ego vehicle for the detections.
     """
     def __init__(self, params, train=True):
         super(TPVSingleAgentDataset, self).__init__(params, train)
@@ -89,26 +89,23 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
-        # Compute an augmentation with valid labels
-        while True:
-            # data augmentation
-            projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
-                self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+            
+        # data augmentation
+        projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+            self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
 
-            # Filter LiDAR points based on range
-            projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
-                                                        self.params['preprocess']['cav_lidar_range'])
+        # Filter LiDAR points based on range
+        projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                    self.params['preprocess']['cav_lidar_range'])
 
-            # Keep only valid bounding boxes
-            object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
-            object_bbx_center_valid, range_mask = \
-                box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
-                                                        self.params['preprocess']['cav_lidar_range'],
-                                                        self.params['postprocess']['order'],
-                                                        return_mask=True)
-            if len(object_bbx_center_valid) !=0:
-                break
-
+        # Keep only valid bounding boxes
+        object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+        object_bbx_center_valid, range_mask = \
+            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                    self.params['preprocess']['cav_lidar_range'],
+                                                    self.params['postprocess']['order'],
+                                                    return_mask=True)
+        
         # Update mask and bounding boxes
         mask[object_bbx_center_valid.shape[0]:] = 0
         object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
@@ -118,13 +115,17 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         # Project 3D LiDAR data to 2D TPV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
 
-        # Project 3D Objects (Augmented) to 2D TPV image
-        self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
-                                                    np.array(object_id_stack)[range_mask], 
-                                                    ego_id)
+        # Handle augmentation with no labels
+        if len(object_bbx_center_valid) !=0:
+            # Project 3D Objects to 2D BEV image
+            self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
+                                                        np.array(object_id_stack)[range_mask], 
+                                                        ego_id)
+        else:
+            # Add a label with zeros
+            self.post_processor.labels = np.zeros((1, 5))
 
-
-        # Return Scene Range-View (RV) data
+        # Return Scene TPV data
         processed_data_dict['ego'].update(
             {'tpv_dict': self.pre_processor.input,
              'label_dict': self.post_processor.labels})
@@ -304,19 +305,3 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
             cv2.imwrite(os.path.join(outf, f"{name}.png"), labeled_image)
         else:
             cv2.imwrite(os.path.join(outf, f"label_example.png"), labeled_image)
-    
-    
-    @staticmethod
-    def apply_gradient_map(map_data):
-        """
-        Create a colormap for gradient (using OpenCV's COLORMAP_JET which gives a blue to red gradient)
-        """
-
-        # Ensure the map is in the range [0, 255]
-        map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
-        
-        # Apply the gradient using OpenCV's COLORMAP_JET
-        # The 'JET' colormap ranges from blue (low values) to red (high values)
-        gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
-
-        return gradient_map

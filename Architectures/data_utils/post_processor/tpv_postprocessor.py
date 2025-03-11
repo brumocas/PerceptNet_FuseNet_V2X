@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Range-View (RV) postprocessor
+Tri-Perspective-View (TPV) postprocessor
 """
 
 import cv2
@@ -25,7 +25,7 @@ class TPVPostprocessor(BasePostprocessor):
 
     def project_labels_to_bev(self, object_stack, object_id_stack, ego_id):
         """
-        Projects 3D bounding boxes onto a normalized 2D BEV image
+        Projects 3D bounding boxes onto a normalized 2D BEV/TOP image
         
         Parameters:
         - object_stack: List of object bounding boxes (N, 7) in (x, y, z, l, w, h, yaw) format.
@@ -76,7 +76,7 @@ class TPVPostprocessor(BasePostprocessor):
             w = x_max_norm - x_min_norm
             h = y_max_norm - y_min_norm
 
-            # Only using car or background for class detection
+            # Only one class which is car
             class_id = 0
 
             # Append in YOLO format: (obj_id, xc, yc, w, h)
@@ -120,7 +120,7 @@ class TPVPostprocessor(BasePostprocessor):
 
     def view_labels(self, bev_map=None):
         """
-        Visualize 2D bounding boxes in the BEV image
+        Visualize 2D bounding boxes in the BEV/TOP image
 
         Parameters:
         - bev_map: Optional base image for visualization. If None, a black background is used.
