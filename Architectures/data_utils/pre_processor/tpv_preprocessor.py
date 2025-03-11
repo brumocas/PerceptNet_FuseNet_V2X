@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar data to TPV representation
+Convert 3D lidar data to Tri-Perspective View (TPV) representation
 """
 
 import numpy as np
@@ -14,7 +14,7 @@ from utils.box_utils import *
 from data_utils.pre_processor.base_preprocessor import \
     BasePreprocessor
 
-# Class to compute TPV projection
+
 class TPVPreprocessor(BasePreprocessor):
     def __init__(self, preprocess_params, train):
         super(TPVPreprocessor, self).__init__(preprocess_params, train)
