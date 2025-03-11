@@ -89,39 +89,40 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
-        # Compute an augmentation with valid labels
-        while True:
-            # data augmentation
-            projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
-                self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+        # data augmentation
+        projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+            self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
 
-            # Filter LiDAR points based on range
-            projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
-                                                        self.params['preprocess']['cav_lidar_range'])
+        # Filter LiDAR points based on range
+        projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                    self.params['preprocess']['cav_lidar_range'])
 
-            # Keep only valid bounding boxes
-            object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
-            object_bbx_center_valid, range_mask = \
-                box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
-                                                        self.params['preprocess']['cav_lidar_range'],
-                                                        self.params['postprocess']['order'],
-                                                        return_mask=True)
-            if len(object_bbx_center_valid) !=0:
-                break
-
+        # Keep only valid bounding boxes
+        object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+        object_bbx_center_valid, range_mask = \
+            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                    self.params['preprocess']['cav_lidar_range'],
+                                                    self.params['postprocess']['order'],
+                                                    return_mask=True)
+        
         # Update mask and bounding boxes
         mask[object_bbx_center_valid.shape[0]:] = 0
         object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
         object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
         unique_indices = list(np.array(unique_indices)[range_mask])
 
-        # Project 3D LiDAR data to 2D Range-View (RV) image
+        # Project 3D LiDAR data to 2D RV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
 
-        # Project 3D Objects (Augmented) to 2D Range-View (RV) image
-        self.post_processor.process_labels_projection(object_bbx_center_valid, 
-                                                    np.array(object_id_stack)[range_mask], 
-                                                    ego_id)
+        # Handle augmentation with no labels
+        if len(object_bbx_center_valid) !=0:
+            # Project 3D Objects to 2D BEV image
+            self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
+                                                        np.array(object_id_stack)[range_mask], 
+                                                        ego_id)
+        else:
+            # Add a label with zeros
+            self.post_processor.labels = np.zeros((1, 5))
 
 
         # Return Scene Range-View (RV) data
@@ -294,7 +295,7 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         return range_image, intensity_image
     
 
-    def view_labels(self, rv_labels, base_image=None):
+    def view_labels(self, base_image=None):
         """
         Visualize 2D bounding boxes in the Range-View (RV) image.
 
