@@ -5,9 +5,7 @@ import os
 import argparse  # Added argparse for command-line argument parsing
 import cv2
 
-from torch.utils.data import DataLoader
-from torchmetrics.detection import MeanAveragePrecision
-from tqdm import tqdm  
+from torch.utils.data import DataLoader 
 from models.rtdetr import rtdetr
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
@@ -16,14 +14,14 @@ from hypes_yaml.yaml_utils import load_yaml
 
 class ObjectDetectionInference:
     def __init__(self, yaml_file_path):
-        self.yaml_file_path = yaml_file_path
+        self.yaml_file_path = yaml_file_path # Load config file
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU or CPU
-
+        
         # Parse yaml data
         self.parsed_data = load_yaml(self.yaml_file_path) 
 
         # Output folder
-        self.saved_outf = self.parsed_data['model']['args']['saved_outf']  
+        self.saved_outf = self.parsed_data['model']['args']['saved_outf'] 
 
         # Sets random seed for reproducibility
         self.seed = self.parsed_data['model']['args']['seed'] 
@@ -32,6 +30,9 @@ class ObjectDetectionInference:
         # Architecture name
         self.name = self.parsed_data['name']
         print(f"Inferencing {self.name} architecture")
+
+        # Ensure outf exists to save inference data
+        os.makedirs(f"outf/{self.name}/inference/", exist_ok=True)
 
         # Get corresponding dataset class
         self.get_dataset()
@@ -124,6 +125,7 @@ class ObjectDetectionInference:
                     labeled_image = self.view_labels(preds, gts, img[0].cpu().numpy())
                     # Save the labeled image
                     cv2.imwrite(f"outf/{self.name}/inference/scene_{i}.png", labeled_image)
+
                 
 
     def view_labels(self, preds, gts, base_image=None):
@@ -148,19 +150,7 @@ class ObjectDetectionInference:
 
             labeled_image = base_image.copy()
 
-
-        # Draw Bounding Boxes & Labels
-        for xc, yc, w, h in preds:
-            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
-            x_min = int((xc - w / 2) * width)
-            x_max = int((xc + w / 2) * width)
-            y_min = int((yc - h / 2) * height)
-            y_max = int((yc + h / 2) * height)
-
-            # Draw the original bounding box (Green box)
-            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 0, 255), 1)
-
-        
+                
         # Draw Bounding Boxes & Labels 
         for obj_id, xc, yc, w, h in gts:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
@@ -168,9 +158,31 @@ class ObjectDetectionInference:
             x_max = int((xc + w / 2) * width)
             y_min = int((yc - h / 2) * height)
             y_max = int((yc + h / 2) * height)
-
-            # Draw the original bounding box (Green box)
+            
+            # Draw the ground truth bounding box (Green box)
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
+
+        
+        # Draw Bounding Boxes & Labels
+        for xc, yc, w, h in preds:
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            x_min = int((xc - w / 2) * width)
+            x_max = int((xc + w / 2) * width)
+            y_min = int((yc - h / 2) * height)
+            y_max = int((yc + h / 2) * height)
+            
+            # Draw the prediction bounding box (Red box with dashed line)
+            # Create dashed line effect
+            dash_length = 2
+            for i in range(x_min, x_max, dash_length*2):
+                x_end = min(i + dash_length, x_max)
+                cv2.line(labeled_image, (i, y_min), (x_end, y_min), (0, 0, 255), 1)
+                cv2.line(labeled_image, (i, y_max), (x_end, y_max), (0, 0, 255), 1)
+            
+            for i in range(y_min, y_max, dash_length*2):
+                y_end = min(i + dash_length, y_max)
+                cv2.line(labeled_image, (x_min, i), (x_min, y_end), (0, 0, 255), 1)
+                cv2.line(labeled_image, (x_max, i), (x_max, y_end), (0, 0, 255), 1)
 
         return labeled_image
 
@@ -186,7 +198,7 @@ def parse_args():
     parser.add_argument(
         "--num_inferences", 
         type=int, 
-        default=50, 
+        default=500, 
         help="Number of inference steps to run"
     )
     return parser.parse_args()
@@ -199,5 +211,5 @@ if __name__ == '__main__':
     # Initialize inference with YAML configuration and threshold
     evaluator = ObjectDetectionInference(yaml_file_path=args.config)
 
-    # Run inference
+    # Run inference in the test dataset
     evaluator.inference(evaluator.test_dl, args.num_inferences)
