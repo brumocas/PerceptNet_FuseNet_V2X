@@ -16,7 +16,7 @@ echo "Starting execution at $(date)"
 
 # Run the first program with config
 echo -e "Running train ..."
-#python3 single_agent_train.py --config "$CONFIG_FILE"
+python3 single_agent_train.py --config "$CONFIG_FILE"
 
 # Run the second program with the same config
 echo -e "Running eval ..."
