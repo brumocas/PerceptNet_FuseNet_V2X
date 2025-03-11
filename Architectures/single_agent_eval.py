@@ -14,8 +14,8 @@ from hypes_yaml.yaml_utils import load_yaml
 
 
 class ObjectDetectionEvaluator:
-    def __init__(self, yaml_file_path, device=None):
-        self.yaml_file_path = yaml_file_path
+    def __init__(self, yaml_file_path):
+        self.yaml_file_path = yaml_file_path # Load config file
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU or CPU
 
         # Parse yaml data
@@ -83,71 +83,89 @@ class ObjectDetectionEvaluator:
             self.dataset = TPVSingleAgentDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")
-
-
+    
+    
     def evaluate_dataloader(self, dataloader):
         """
         Evaluate the object detection model using Mean Average Precision (mAP).
-
+        
         Args:
             dataloader (DataLoader): DataLoader containing images and ground truth annotations.
-
+            
         Returns:
             dict: Evaluation metrics (mAP at different IoU thresholds).
         """
         metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
-
+        
         self.model.set_eval()  # Set the model to evaluation mode
         self.model.predict = True
         num_samples = 0
-
+        
         with torch.no_grad():  # Disable gradient computation
             for batch in tqdm(dataloader, desc="Evaluating"):  # Add progress bar
+                #print("Loaded data...")
                 inputs, labels = list(batch['ego'].values())[:2]
+                
 
                 # Move inputs and ground truths to the device
                 inputs = inputs.to(self.device).float()
                 gts = labels.to(self.device)
-
+                
+                #print("Predicting...")
                 # Forward pass
                 bboxes, scores = self.model(inputs)
-
+                
                 # Ensure scores are tensor of type float
                 scores = scores.float()
-
+                
                 # Filter predictions based on threshold
                 mask = scores > self.threshold
                 mask = mask.squeeze(-1)  # Ensure mask is 2D: [batch, num_boxes]
-
+                
                 filtered_bboxes, filtered_scores = [], []
                 for i in range(bboxes.shape[0]):  # Loop over batch
                     filtered_bboxes.append(bboxes[i][mask[i]])
                     filtered_scores.append(scores[i][mask[i]])
-
+                
                 # Prepare predictions for evaluation
                 preds = [
                     {
-                        "boxes": b, 
-                        "scores": s.squeeze(-1), 
+                        "boxes": b,
+                        "scores": s.squeeze(-1),
                         "labels": torch.zeros(s.shape[0], dtype=torch.int64, device=s.device)  # All predictions are class 0
                     } for b, s in zip(filtered_bboxes, filtered_scores)
                 ]
-
-                # Prepare ground truths for evaluation
-                gts = [
-                    {
-                        "boxes": g[:, 1:5],  # Extract bounding boxes
-                        "labels": g[:, 4].to(torch.int64)  # Class labels
-                    } for g in gts
-                ]
-
+                
+                # Prepare ground truths for evaluation with non-zero filtering (Remove zeros that are padded in the collate function to create batches)
+                gts_processed = []
+                for g in gts:
+                    # Find non-zero boxes (remove padding)
+                    non_zero_mask = torch.sum(g[:, 1:5].abs(), dim=1) > 0
+                    
+                    # Only keep non-zero boxes
+                    valid_boxes = g[non_zero_mask]
+                    
+                    # Create ground truth dict with valid boxes
+                    if len(valid_boxes) > 0:
+                        gts_processed.append({
+                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes (assuming column 0 is label)
+                            "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels from column 0
+                        })
+                    else:
+                        # If no valid boxes, add an empty dict with tensors on the correct device
+                        gts_processed.append({
+                            "boxes": torch.zeros((0, 4), device=self.device),
+                            "labels": torch.zeros(0, dtype=torch.int64, device=self.device)
+                        })
+                
+                #print("Updating Metric...")
                 # Update metrics
-                metric.update(preds, gts)
+                metric.update(preds, gts_processed)
                 num_samples += len(inputs)
-
+        
         # Compute evaluation metrics
         results = metric.compute()
-
+        
         return {
             "num_samples": num_samples,
             "mAP_0.5": results['map_50'],
@@ -158,14 +176,21 @@ class ObjectDetectionEvaluator:
 
     def evaluate_all(self):
         """Evaluate train, validation, and test datasets."""
+        train_results = None
+        valid_results = None
+        test_results = None
+
         print("Evaluating Train Data:")
         train_results = self.evaluate_dataloader(self.train_dl)
+        print(f"Train Results: {train_results}")
+
         print("Evaluating Validation Data:")
         valid_results = self.evaluate_dataloader(self.valid_dl)
+        print(f"Validation Results: {valid_results}")
+
         print("Evaluating Test Data:")
         test_results = self.evaluate_dataloader(self.test_dl)
-
-        return train_results, valid_results, test_results
+        print(f"Test Results: {test_results}")
 
 
 def parse_args():
@@ -187,9 +212,4 @@ if __name__ == '__main__':
     evaluator = ObjectDetectionEvaluator(yaml_file_path=args.config)
 
     # Evaluate the model on train, validation, and test datasets
-    train_results, valid_results, test_results = evaluator.evaluate_all()
-
-    # Optionally, print or save the results
-    print(f"Train Results: {train_results}")
-    print(f"Validation Results: {valid_results}")
-    print(f"Test Results: {test_results}")
+    evaluator.evaluate_all()
