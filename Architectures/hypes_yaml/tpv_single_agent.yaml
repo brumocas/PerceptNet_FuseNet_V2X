@@ -2,13 +2,10 @@ name: tpv_single_agent
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
 test_dir: "../Datasets/OPV2V/test"
+#test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # yaml parser to use
 yaml_parser: "load_tpv_params"
-
-
-# Only consider CAVs within a certain distance to Ego
-max_distance_to_ego: 70 # Default is 70m in OPV2V
 
 
 # preprocess-related
@@ -21,6 +18,7 @@ preprocess:
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
   feature: 'distance' # distance or intensity
+
 
 # postprocess-related
 postprocess:
@@ -53,10 +51,10 @@ model:
     num_classes: 1 # Model number of classes
     num_channels: 3 # Input model number of channels
     seed: 42 # Random seed
-    batch_size: 2 # Batch size
+    batch_size: 8 # Batch size
     num_workers: 8 # Dataloader number of workers
-    lr: 1e-4 # Learning rate
-    epochs: 10 # Training number of epochs
+    lr: 1e-3 # Learning rate
+    epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'tpv_train_cart' # Training summary name
-    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
+    summary_name: 'tpv_train_cart_2' # Training summary name
+    saved_outf: 'runs_server/' # Output for the saved model (train/inference and eval)
