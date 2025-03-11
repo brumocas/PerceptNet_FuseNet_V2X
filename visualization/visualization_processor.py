@@ -11,7 +11,7 @@ class VisualizationProcessor:
         self.pcd_folder = pcd_folder
         self.output_video_image = output_video_image
         self.output_video_pcd = output_video_pcd
-    
+
     def visualize_detections_and_create_video(self):
         image_files = sorted([f for f in os.listdir(self.image_folder) if f.endswith('.png')])
         
@@ -19,7 +19,7 @@ class VisualizationProcessor:
         
         for image_file in image_files:
             image_path = os.path.join(self.image_folder, image_file)
-            if "camera3" in image_path:
+            if "camera1" in image_path:
                 image = cv2.imread(image_path)
                 if image is None:
                     print(f"Error: Unable to load image {image_path}")
@@ -109,10 +109,10 @@ if __name__ == "__main__":
 
     # OPV2V Example
     processor = VisualizationProcessor(
-        image_folder="/home/bruno/Workspace/Master/MscDissertation/datasets/OPV2V/693",
+        image_folder="/home/bruno/Workspace/Master/MscDissertation/Datasets/OPV2V/test/2021_08_21_09_28_12/623",
         json_folder=None,
-        pcd_folder="/home/bruno/Workspace/Master/MscDissertation/datasets/OPV2V/693",
-        output_video_image="outf/OPV2V_car_img3.mp4",
+        pcd_folder="/home/bruno/Workspace/Master/MscDissertation/Datasets/OPV2V/test/2021_08_21_09_28_12/623",
+        output_video_image="outf/OPV2V_car_img_2.mp4",
         output_video_pcd="outf/OPV2V_car_pcd.mp4"
     )
     processor.visualize_detections_and_create_video()
