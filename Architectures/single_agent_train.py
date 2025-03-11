@@ -13,7 +13,7 @@ from hypes_yaml.yaml_utils import load_yaml
 
 class ObjectDetectionTrainer:
     def __init__(self, yaml_file_path):
-        self.yaml_file_path = yaml_file_path
+        self.yaml_file_path = yaml_file_path  # Load config file
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU or CPU
 
         # Parse yaml data
