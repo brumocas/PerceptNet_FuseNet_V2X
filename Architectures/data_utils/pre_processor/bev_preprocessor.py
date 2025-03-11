@@ -40,6 +40,7 @@ class BEVPreprocessor(BasePreprocessor):
 
         # Reset variables
         self.input = None
+        self.input_mask = None
         self.mask = np.zeros((self.image_size[0], self.image_size[1]))
         self.height_map = np.zeros((self.image_size[0], self.image_size[1]))
         self.intensity_map = np.zeros((self.image_size[0], self.image_size[1]))
@@ -53,6 +54,7 @@ class BEVPreprocessor(BasePreprocessor):
         
         # Create an input to store the TPV projected data
         self.input = np.array([self.height_map, self.intensity_map, self.range_map])
+        self.input_mask = np.array([self.mask])
 
         # Normalize input data
         self.normalize()
@@ -126,7 +128,7 @@ class BEVPreprocessor(BasePreprocessor):
         # Remove -inf values
         height_map[height_map == -np.inf] = 0
         intensity_map[intensity_map == -np.inf] = 0
-        range_map[range_map == -np.inf] = 0  # Fixed variable name from range_feature to range_map
+        range_map[range_map == -np.inf] = 0 
         
         # Update values
         self.mask[v, u] = 1
@@ -152,7 +154,7 @@ class BEVPreprocessor(BasePreprocessor):
 
         if map == 'height':
             # Copy map
-            height_map = np.copy(self.input[0])
+            height_map = np.copy(self.height_map)
 
             # Adjust zeros in the data
             height_map[height_map == 0] = H1
@@ -169,7 +171,7 @@ class BEVPreprocessor(BasePreprocessor):
 
         elif map == 'intensity':
             # Copy map
-            intensity_map = np.copy(self.input[1])
+            intensity_map = np.copy(self.intensity_map)
 
             # Adjust zeros in the data
             intensity_map[intensity_map == 0] = 0.6196
@@ -186,10 +188,10 @@ class BEVPreprocessor(BasePreprocessor):
 
         elif map == 'range':
             # Copy map
-            range_map = np.copy(self.input[2])
+            range_map = np.copy(self.range_map)
 
             # Adjust zeros in the data
-            #range_map[range_map == 0] = 0
+            range_map[range_map == 0] = 0
 
             # Normalize data for better visualization
             min_val = np.min(range_map)
@@ -202,7 +204,7 @@ class BEVPreprocessor(BasePreprocessor):
             cv2.imwrite(filename, range_gradient_map)
 
 
-    def view_mask(self, outf='outf/'):   
+    def view_mask(self, outf='outf/', name=None):   
         """
         Save BEV masks
 
@@ -213,9 +215,12 @@ class BEVPreprocessor(BasePreprocessor):
         outf : (str) Output folder where the images will be saved
         """
 
+        # Ensure output directory exists
+        os.makedirs(outf, exist_ok=True)
+
         # Select the correct map
         mask = np.copy(self.mask)
-        filename = f'{outf}mask.png'
+        filename = f'{outf}/{name}.png' if name else f'{outf}/mask.png'
 
         # Convert mask to 3-channel BGR image
         mask_image = np.ones((*mask.shape, 3), dtype=np.uint8) * 255  # Initialize white background
@@ -270,9 +275,9 @@ class BEVPreprocessor(BasePreprocessor):
             
             # Ensure that self.mask[i] exists and is of the same shape as data.
             try:
-                self.input[i] = np.where(self.mask[i], normalized_data, data)
+                self.input[i] = np.where(self.input_mask, normalized_data, data)
             except Exception as e:
-                raise ValueError(f"Error applying input_mask for index {i}: {e}")
+                raise ValueError(f"Error applying mask for index {i}: {e}")
 
 
     def get_normalization_params(self):

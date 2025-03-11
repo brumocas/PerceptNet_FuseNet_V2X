@@ -253,6 +253,9 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
         # View range map and save
         self.pre_processor.view_map('range', outf=os.path.join(outf, "range/"), name=name)
 
+        # View mask 
+        self.pre_processor.view_mask(outf=os.path.join(outf, "mask/"), name=name)
+
 
     def view_labels(self, bev_labels, bev_map=None, outf="outf", name=None):
         """
