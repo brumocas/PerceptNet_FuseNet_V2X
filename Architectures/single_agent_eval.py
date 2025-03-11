@@ -10,6 +10,7 @@ from tqdm import tqdm
 from models.rtdetr import rtdetr
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
+from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -81,8 +82,10 @@ class ObjectDetectionEvaluator:
             self.dataset = RvSingleAgentDataset
         elif self.name == "tpv_single_agent":
             self.dataset = TPVSingleAgentDataset
+        elif self.name == "bev_single_agent":
+            self.dataset = BEVSingleAgentDataset
         else:
-            raise ValueError(f"Unsupported dataset name: {self.name}")
+            raise ValueError(f"Unsupported dataset name: {self.name}")  
     
     
     def evaluate_dataloader(self, dataloader):
