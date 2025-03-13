@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for single agent
+Dataset class for cartesian TPV single agent detection
 """
 
 import random
@@ -28,7 +28,8 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class TPVSingleAgentDataset(basedataset.BaseDataset):
     """
-    This dataset is used for Single Agent perception under TPV projections, where is only used the Ego vehicle for the detections.
+    Dataset for Single Agent perception under cartesian TPV projections (bev, front, side)
+    Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
         super(TPVSingleAgentDataset, self).__init__(params, train)
@@ -197,7 +198,7 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for batching Range-View (RV) data and labels.
+        Custom collate function for TPV data and labels.
 
         Parameters:
         - batch: List of dataset samples.

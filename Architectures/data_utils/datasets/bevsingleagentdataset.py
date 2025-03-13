@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class BEVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under BEV projections (height, intensity, range)
+    Dataset for Early Fusion perception under BEV projections (height, intensity, range)
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
