@@ -9,6 +9,7 @@ from models.rtdetr import rtdetr
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
+from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -73,8 +74,10 @@ class ObjectDetectionTrainer:
             self.dataset = TPVSingleAgentDataset
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
+        elif self.name == "tpv_early_fusion":
+                self.dataset = TPVEarlyFusionDataset
         else:
-            raise ValueError(f"Unsupported dataset name: {self.name}")  
+            raise ValueError(f"Unsupported dataset name: {self.name}")   
         
 
     def train_loop(self):
@@ -89,7 +92,7 @@ class ObjectDetectionTrainer:
             optimizer,
             mode='min',
             factor=0.5,
-            patience=3,
+            patience=2,
             verbose=True
         )
 

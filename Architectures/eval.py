@@ -11,6 +11,7 @@ from models.rtdetr import rtdetr
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
+from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -60,6 +61,7 @@ class ObjectDetectionEvaluator:
 
         # Load saved model weights
         saved_path = f'{self.saved_outf}/{self.summary_name}.pth'
+        #saved_path = '/home/bruno/Workspace/Master/MscDissertation/Architectures/runs_server/tpv_train_cart_best.pth'
 
         # Ensure the model is loaded correctly
         if not os.path.exists(saved_path):
@@ -74,7 +76,7 @@ class ObjectDetectionEvaluator:
         torch.manual_seed(self.seed)
         torch.cuda.manual_seed(self.seed)
         torch.cuda.manual_seed_all(self.seed)
-
+    
 
     def get_dataset(self):
         """Set dataset class based on architecture name."""
@@ -84,6 +86,8 @@ class ObjectDetectionEvaluator:
             self.dataset = TPVSingleAgentDataset
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
+        elif self.name == "tpv_early_fusion":
+                self.dataset = TPVEarlyFusionDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")  
     
@@ -142,8 +146,16 @@ class ObjectDetectionEvaluator:
                 # Prepare ground truths for evaluation with non-zero filtering (Remove zeros that are padded in the collate function to create batches)
                 gts_processed = []
                 for g in gts:
-                    # Find non-zero boxes (remove padding)
-                    non_zero_mask = torch.sum(g[:, 1:5].abs(), dim=1) > 0
+                    # Check tensor dimensions and handle appropriately
+                    if g.dim() == 1:
+                        # For 1D tensor, use simple indexing
+                        if len(g) >= 5:  # Make sure g has enough elements
+                            non_zero_mask = torch.sum(g[1:5].abs()) > 0
+                        else:
+                            non_zero_mask = torch.sum(g.abs()) > 0
+                    else:
+                        # For 2D tensor, use the original indexing
+                        non_zero_mask = torch.sum(g[:, 1:5].abs(), dim=1) > 0
                     
                     # Only keep non-zero boxes
                     valid_boxes = g[non_zero_mask]

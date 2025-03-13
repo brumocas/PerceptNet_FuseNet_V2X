@@ -90,20 +90,39 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
         # data augmentation
-        projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
-            self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+        if self.train:
+            while True:
+                projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+                    self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
 
-        # Filter LiDAR points based on range
-        projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
-                                                    self.params['preprocess']['cav_lidar_range'])
-        
-        # Keep only valid bounding boxes
-        object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
-        object_bbx_center_valid, range_mask = \
-            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
-                                                    self.params['preprocess']['cav_lidar_range'],
-                                                    self.params['postprocess']['order'],
-                                                    return_mask=True)
+                # Filter LiDAR points based on range
+                projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                            self.params['preprocess']['cav_lidar_range'])
+                
+                # Keep only valid bounding boxes
+                object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+                object_bbx_center_valid, range_mask = \
+                    box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                            self.params['preprocess']['cav_lidar_range'],
+                                                            self.params['postprocess']['order'],
+                                                            return_mask=True)
+                if (len(object_bbx_center_valid) !=0):
+                    break
+        else:
+            projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+                    self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+
+            # Filter LiDAR points based on range
+            projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                        self.params['preprocess']['cav_lidar_range'])
+            
+            # Keep only valid bounding boxes
+            object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+            object_bbx_center_valid, range_mask = \
+                box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                        self.params['preprocess']['cav_lidar_range'],
+                                                        self.params['postprocess']['order'],
+                                                        return_mask=True)
         
         # Update mask and bounding boxes
         mask[object_bbx_center_valid.shape[0]:] = 0
@@ -120,9 +139,11 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
                                                         np.array(object_id_stack)[range_mask], 
                                                         ego_id)
         else:
+            labels = []
+            labels.append((0, 0.0, 0.0, 0.0, 0.0))
             # Add a label with zeros
-            self.post_processor.labels = list([(0, 0.0, 0.0, 0.0, 0.0)])
-
+            self.post_processor.labels = labels
+            
         # Return Scene Range-View (RV) data
         processed_data_dict['ego'].update(
             {'bev_dict': self.pre_processor.input,
@@ -177,6 +198,7 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
     def collate_batch(self, batch):
         """
         Custom collate function for batching BEV data and labels.
+        Handles None values in label_dict.
 
         Parameters:
         - batch: List of dataset samples.
@@ -186,35 +208,67 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
         """
         output_dict = {'ego': {}}
         
-        tpv_list = []
+        bev_list = []
         label_list = []
 
         for sample in batch:
             ego_data = sample['ego']
-            tpv_list.append(ego_data['bev_dict'])
-            label_list.append(ego_data['label_dict'])
+            bev_list.append(ego_data['bev_dict'])
+            
+            # Safely handle potential None values in label_dict
+            if ego_data['label_dict'] is not None:
+                label_list.append(ego_data['label_dict'])
+            else:
+                # Option 1: Use an empty tensor as placeholder for None values
+                label_list.append(torch.tensor([], dtype=torch.float32))
+                # Alternative - Option 2: Use a zero tensor of appropriate shape
+                # You may need to adapt this to your expected label shape
+                # label_list.append(torch.zeros((0,), dtype=torch.float32))
 
-        # Convert rv_list into a tensor
-        tpv_batch = torch.from_numpy(np.array(tpv_list)) if isinstance(tpv_list[0], np.ndarray) else torch.stack(tpv_list)
+        # Convert tpv_list into a tensor
+        bev_batch = torch.from_numpy(np.array(bev_list)) if isinstance(bev_list[0], np.ndarray) else torch.stack(bev_list)
 
         # Ensure label_list elements are converted to tensors correctly
-        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
-            # Convert all labels into tensors
-            label_list = [torch.tensor(np.array(lbl), dtype=torch.float32) for lbl in label_list]
+        valid_labels = [lbl for lbl in label_list if lbl is not None]
+        if valid_labels and (isinstance(valid_labels[0], list) or isinstance(valid_labels[0], np.ndarray)):  
+            # Convert all valid labels into tensors
+            label_list = [
+                torch.tensor(np.array(lbl), dtype=torch.float32) if lbl is not None 
+                else torch.tensor([], dtype=torch.float32)  # Empty tensor for None values
+                for lbl in label_list
+            ]
 
-        # Stack labels only if they have the same shape, else pad them
-        try:
-            label_batch = torch.stack(label_list)
-        except RuntimeError:
-            # Labels have varying sizes; pad to the max size in the batch
-            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
-            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
-            for i, lbl in enumerate(label_list):
-                slices = tuple(slice(0, s) for s in lbl.shape)
-                label_batch[i][slices] = lbl  # Copy data into the padded tensor
+        # Handle case where all labels might be None
+        if not label_list:
+            # Create a dummy batch with appropriate dimensions
+            label_batch = torch.zeros((len(batch), 0), dtype=torch.float32)
+        else:
+            # Stack labels only if they have the same shape, else pad them
+            try:
+                label_batch = torch.stack(label_list)
+            except RuntimeError:
+                # Get shapes for non-empty tensors
+                shapes = [lbl.shape for lbl in label_list if lbl.numel() > 0]
+                
+                if not shapes:
+                    # All are empty tensors, create a batch of empty tensors
+                    label_batch = torch.zeros((len(label_list), 0), dtype=torch.float32)
+                else:
+                    # Find max shape among non-empty tensors
+                    max_shape = list(max(shapes, key=lambda x: np.prod(x)))
+                    label_batch = torch.zeros((len(label_list), *max_shape), dtype=torch.float32)
+                    
+                    for i, lbl in enumerate(label_list):
+                        if lbl.numel() > 0:  # Only copy non-empty tensors
+                            slices = tuple(slice(0, s) for s in lbl.shape)
+                            try:
+                                label_batch[i][slices] = lbl
+                            except RuntimeError as e:
+                                print(f"Warning: Error copying tensor at index {i}. Shape: {lbl.shape}, Error: {e}")
+                                # Could add fallback here if needed
 
         # Store batched data in output dictionary
-        output_dict['ego'].update({'bev_dict': tpv_batch, 'label_dict': label_batch})
+        output_dict['ego'].update({'bev_dict': bev_batch, 'label_dict': label_batch})
 
         return output_dict
 

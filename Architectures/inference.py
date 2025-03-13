@@ -10,6 +10,7 @@ from models.rtdetr import rtdetr
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
+from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -86,6 +87,8 @@ class ObjectDetectionInference:
             self.dataset = TPVSingleAgentDataset
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
+        elif self.name == "tpv_early_fusion":
+                self.dataset = TPVEarlyFusionDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")  
         
@@ -128,9 +131,8 @@ class ObjectDetectionInference:
                     labeled_image = self.view_labels(preds, gts, img[0].cpu().numpy())
                     # Save the labeled image
                     cv2.imwrite(f"outf/{self.name}/inference/scene_{i}.png", labeled_image)
-
-                
-
+    
+                 
     def view_labels(self, preds, gts, base_image=None):
         """
         Visualize preds and gts 2D bounding boxes in the BEV image.

@@ -20,7 +20,7 @@ class rtdetr(nn.Module):
         self.input_channels = input_channels  # Input image channels (default: 3 for RGB)
         self.predict = predict  # Whether the model is in prediction mode
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
-        self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device)
+        self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=False).to(self.device)
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -174,7 +174,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model'):
+    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model', use_optimizer=False):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -237,7 +237,7 @@ class rtdetr(nn.Module):
 
                 # Backward pass with gradient scaling
                 scaler.scale(loss).backward()
-                torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=0.5)  # Clip gradients
+                #torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)  # Clip gradients
                 scaler.step(optimizer)
                 scaler.update()
 
@@ -253,8 +253,9 @@ class rtdetr(nn.Module):
             # Run validation step
             avg_valid_loss = self.validate(validation_dataloader)  # Calls validation function
 
-            # Adjust learning rate based on validation loss
-            scheduler.step(avg_valid_loss)
+            if use_optimizer:
+                # Adjust learning rate based on validation loss
+                scheduler.step(avg_valid_loss)
 
             # Print losses for the epoch
             print(f"Train Loss: {avg_train_loss:.4f} | Val Loss: {avg_valid_loss:.4f}")
@@ -305,7 +306,7 @@ class rtdetr(nn.Module):
 
                 # Compute loss
                 preds = (dec_bboxes, dec_scores)
-                loss = self.loss_criteria(preds, target_dict)
+                loss = self.loss_criteria(preds, target_dict, None, None, None)  # Pass None for optional params
                 loss = sum(loss.values())
 
                 total_val_loss += loss.item()
@@ -313,7 +314,7 @@ class rtdetr(nn.Module):
         # Compute average validation loss
         avg_val_loss = total_val_loss / validation_dataloader.__len__()
         return avg_val_loss
-    
+
 
     """ 
     def inference(self, input, threshold=0.25):
@@ -358,7 +359,7 @@ class rtdetr(nn.Module):
         # Load your checkpoint
         checkpoint = torch.load(f'{weight_path}')
 
-        # # Load model
+        # Load model
         self.load_state_dict(checkpoint['model_state_dict'])
 
         # Show model info
