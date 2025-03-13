@@ -89,31 +89,27 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
-        while True:
-            # data augmentation
-            projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
-                self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+        # data augmentation
+        projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+            self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
 
-            # Filter LiDAR points based on range
-            projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
-                                                        self.params['preprocess']['cav_lidar_range'])
-            
-            # Keep only valid bounding boxes
-            object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
-            object_bbx_center_valid, range_mask = \
-                box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
-                                                        self.params['preprocess']['cav_lidar_range'],
-                                                        self.params['postprocess']['order'],
-                                                        return_mask=True)
-            
-            # Update mask and bounding boxes
-            mask[object_bbx_center_valid.shape[0]:] = 0
-            object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
-            object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
-            unique_indices = list(np.array(unique_indices)[range_mask])
-
-            if (len(object_bbx_center_valid) !=0) or (self.train == False):
-                break
+        # Filter LiDAR points based on range
+        projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                    self.params['preprocess']['cav_lidar_range'])
+        
+        # Keep only valid bounding boxes
+        object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+        object_bbx_center_valid, range_mask = \
+            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                    self.params['preprocess']['cav_lidar_range'],
+                                                    self.params['postprocess']['order'],
+                                                    return_mask=True)
+        
+        # Update mask and bounding boxes
+        mask[object_bbx_center_valid.shape[0]:] = 0
+        object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
+        object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
+        unique_indices = list(np.array(unique_indices)[range_mask])
 
         # Project 3D LiDAR data to 2D BEV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
@@ -125,8 +121,7 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
                                                         ego_id)
         else:
             # Add a label with zeros
-            self.post_processor.labels = np.zeros((1, 5))
-
+            self.post_processor.labels = list([(0, 0.0, 0.0, 0.0, 0.0)])
 
         # Return Scene Range-View (RV) data
         processed_data_dict['ego'].update(
