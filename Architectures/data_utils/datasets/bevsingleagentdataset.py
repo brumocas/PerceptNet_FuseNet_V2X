@@ -28,7 +28,8 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class BEVSingleAgentDataset(basedataset.BaseDataset):
     """
-    This dataset is used for Single Agent perception under BEV projections, where is only used the Ego vehicle for the detections.
+    Dataset for Single Agent perception under BEV projections (height, intensity, range)
+    Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
         super(BEVSingleAgentDataset, self).__init__(params, train)
@@ -198,7 +199,6 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
     def collate_batch(self, batch):
         """
         Custom collate function for batching BEV data and labels.
-        Handles None values in label_dict.
 
         Parameters:
         - batch: List of dataset samples.
@@ -214,58 +214,26 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
         for sample in batch:
             ego_data = sample['ego']
             bev_list.append(ego_data['bev_dict'])
-            
-            # Safely handle potential None values in label_dict
-            if ego_data['label_dict'] is not None:
-                label_list.append(ego_data['label_dict'])
-            else:
-                # Option 1: Use an empty tensor as placeholder for None values
-                label_list.append(torch.tensor([], dtype=torch.float32))
-                # Alternative - Option 2: Use a zero tensor of appropriate shape
-                # You may need to adapt this to your expected label shape
-                # label_list.append(torch.zeros((0,), dtype=torch.float32))
+            label_list.append(ego_data['label_dict'])
 
-        # Convert tpv_list into a tensor
+        # Convert bev_list into a tensor
         bev_batch = torch.from_numpy(np.array(bev_list)) if isinstance(bev_list[0], np.ndarray) else torch.stack(bev_list)
 
         # Ensure label_list elements are converted to tensors correctly
-        valid_labels = [lbl for lbl in label_list if lbl is not None]
-        if valid_labels and (isinstance(valid_labels[0], list) or isinstance(valid_labels[0], np.ndarray)):  
-            # Convert all valid labels into tensors
-            label_list = [
-                torch.tensor(np.array(lbl), dtype=torch.float32) if lbl is not None 
-                else torch.tensor([], dtype=torch.float32)  # Empty tensor for None values
-                for lbl in label_list
-            ]
+        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
+            # Convert all labels into tensors
+            label_list = [torch.tensor(np.array(lbl), dtype=torch.float32) for lbl in label_list]
 
-        # Handle case where all labels might be None
-        if not label_list:
-            # Create a dummy batch with appropriate dimensions
-            label_batch = torch.zeros((len(batch), 0), dtype=torch.float32)
-        else:
-            # Stack labels only if they have the same shape, else pad them
-            try:
-                label_batch = torch.stack(label_list)
-            except RuntimeError:
-                # Get shapes for non-empty tensors
-                shapes = [lbl.shape for lbl in label_list if lbl.numel() > 0]
-                
-                if not shapes:
-                    # All are empty tensors, create a batch of empty tensors
-                    label_batch = torch.zeros((len(label_list), 0), dtype=torch.float32)
-                else:
-                    # Find max shape among non-empty tensors
-                    max_shape = list(max(shapes, key=lambda x: np.prod(x)))
-                    label_batch = torch.zeros((len(label_list), *max_shape), dtype=torch.float32)
-                    
-                    for i, lbl in enumerate(label_list):
-                        if lbl.numel() > 0:  # Only copy non-empty tensors
-                            slices = tuple(slice(0, s) for s in lbl.shape)
-                            try:
-                                label_batch[i][slices] = lbl
-                            except RuntimeError as e:
-                                print(f"Warning: Error copying tensor at index {i}. Shape: {lbl.shape}, Error: {e}")
-                                # Could add fallback here if needed
+        # Stack labels only if they have the same shape, else pad them
+        try:
+            label_batch = torch.stack(label_list)
+        except RuntimeError:
+            # Labels have varying sizes; pad to the max size in the batch
+            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
+            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
+            for i, lbl in enumerate(label_list):
+                slices = tuple(slice(0, s) for s in lbl.shape)
+                label_batch[i][slices] = lbl  # Copy data into the padded tensor
 
         # Store batched data in output dictionary
         output_dict['ego'].update({'bev_dict': bev_batch, 'label_dict': label_batch})

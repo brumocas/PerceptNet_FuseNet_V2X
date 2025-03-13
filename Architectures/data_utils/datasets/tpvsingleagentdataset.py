@@ -89,20 +89,39 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         projected_lidar_stack = np.vstack(projected_lidar_stack)
     
         # data augmentation
-        projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
-            self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+        if self.train:
+            while True:
+                projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+                    self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
 
-        # Filter LiDAR points based on range
-        projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
-                                                    self.params['preprocess']['cav_lidar_range'])
-        
-        # Keep only valid bounding boxes
-        object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
-        object_bbx_center_valid, range_mask = \
-            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
-                                                    self.params['preprocess']['cav_lidar_range'],
-                                                    self.params['postprocess']['order'],
-                                                    return_mask=True)
+                # Filter LiDAR points based on range
+                projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                            self.params['preprocess']['cav_lidar_range'])
+                
+                # Keep only valid bounding boxes
+                object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+                object_bbx_center_valid, range_mask = \
+                    box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                            self.params['preprocess']['cav_lidar_range'],
+                                                            self.params['postprocess']['order'],
+                                                            return_mask=True)
+                if (len(object_bbx_center_valid) !=0):
+                    break
+        else:
+            projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+                    self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+
+            # Filter LiDAR points based on range
+            projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                        self.params['preprocess']['cav_lidar_range'])
+            
+            # Keep only valid bounding boxes
+            object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+            object_bbx_center_valid, range_mask = \
+                box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                        self.params['preprocess']['cav_lidar_range'],
+                                                        self.params['postprocess']['order'],
+                                                        return_mask=True)
         
         # Update mask and bounding boxes
         mask[object_bbx_center_valid.shape[0]:] = 0
@@ -119,8 +138,11 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
                                                         np.array(object_id_stack)[range_mask], 
                                                         ego_id)
         else:
+            labels = []
+            labels.append((0, 0.0, 0.0, 0.0, 0.0))
             # Add a label with zeros
-            self.post_processor.labels = list([(0, 0.0, 0.0, 0.0, 0.0)])
+            self.post_processor.labels = labels
+            
 
         # Return Scene TPV data
         processed_data_dict['ego'].update(
@@ -175,7 +197,7 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for batching TPV data and labels.
+        Custom collate function for batching Range-View (RV) data and labels.
 
         Parameters:
         - batch: List of dataset samples.
