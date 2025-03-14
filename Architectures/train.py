@@ -83,17 +83,16 @@ class ObjectDetectionTrainer:
     def train_loop(self):
         """Training loop for the given model"""
         # Optimizer
-        #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
-        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
-        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-3, momentum=0.9)
+        #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-2)
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-2)
+        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-2, momentum=0.9)
 
         # Learning rate scheduler
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
             mode='min',
             factor=0.5,
-            patience=2,
-            verbose=True
+            patience=3
         )
 
         # Train the model
@@ -104,7 +103,8 @@ class ObjectDetectionTrainer:
             scheduler=scheduler,
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
-            summary_name=self.summary_name
+            summary_name=self.summary_name,
+            use_optimizer=True
         )
 
 
