@@ -227,7 +227,7 @@ class rtdetr(nn.Module):
                 optimizer.zero_grad()
 
                 # Forward pass with mixed precision 
-                with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu"):
+                with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=False):
                     dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta = self.forward(images, target_dict)
 
                     # Compute loss
@@ -237,7 +237,7 @@ class rtdetr(nn.Module):
 
                 # Backward pass with gradient scaling
                 scaler.scale(loss).backward()
-                #torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)  # Clip gradients
+                torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)  # Clip gradients
                 scaler.step(optimizer)
                 scaler.update()
 
@@ -260,12 +260,16 @@ class rtdetr(nn.Module):
             # Print losses for the epoch
             print(f"Train Loss: {avg_train_loss:.4f} | Val Loss: {avg_valid_loss:.4f}")
 
+            # Print last scheduler LR
+            print("Learning rate:", scheduler.get_last_lr())
+
             # Log metrics to TensorBoard
             writer.add_scalar("Loss/Train", avg_train_loss, epoch)
             writer.add_scalar("Loss/Valid", avg_valid_loss, epoch)
 
             # Save best validation loss model
             if avg_valid_loss < best_valid_loss:
+                print("Best model saved :)")
                 best_valid_loss = avg_valid_loss
                 save_path = f'{outf}/{summary_name}.pth'
                 torch.save({

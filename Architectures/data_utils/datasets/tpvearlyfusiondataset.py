@@ -28,12 +28,15 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class TPVEarlyFusionDataset(basedataset.BaseDataset):
     """
-    This dataset is used for Early Fusion perception under TPV projections
+    Dataset for Early Fusion perception under cartesian TPV projections (bev, front, side)
+    Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
         super(TPVEarlyFusionDataset, self).__init__(params, train)
         self.pre_processor = TPVPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = TPVPostprocessor(postprocessor_params=params['postprocess'], train=train)
+        # Param to test Single Agent using all GTS
+        self.eval_single_agent = False
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -71,9 +74,16 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
             selected_cav_processed = self.get_item_single_car(
                 selected_cav_base,
                 ego_lidar_pose)
-            # all these lidar and object coordinates are projected to ego
-            projected_lidar_stack.append(
-                selected_cav_processed['projected_lidar'])
+            
+            if not self.eval_single_agent:
+                # all these lidar and object coordinates are projected to ego
+                projected_lidar_stack.append(
+                    selected_cav_processed['projected_lidar'])
+            elif cav_id == ego_id:
+                # all these lidar and object coordinates are projected to ego
+                projected_lidar_stack.append(
+                    selected_cav_processed['projected_lidar'])
+
             object_stack.append(selected_cav_processed['object_bbx_center'])
             object_id_stack += selected_cav_processed['object_ids']
 
@@ -97,23 +107,40 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
         projected_lidar_stack = np.vstack(projected_lidar_stack)
 
         # data augmentation
-        projected_lidar_stack, object_bbx_center, mask = \
-            self.augment(projected_lidar_stack, object_bbx_center, mask)
+        if self.train:
+            while True:
+                projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+                    self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
 
-        # we do lidar filtering in the stacked lidar
-        projected_lidar_stack = mask_points_by_range(projected_lidar_stack,
-                                                    self.params['preprocess'][
-                                                        'cav_lidar_range'])
-        # augmentation may remove some of the bbx out of range
-        object_bbx_center_valid = object_bbx_center[mask == 1]
-        object_bbx_center_valid, range_mask = \
-            box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
-                                                    self.params['preprocess'][
-                                                        'cav_lidar_range'],
-                                                    self.params['postprocess'][
-                                                        'order'],
-                                                    return_mask=True
-                                                    )
+                # Filter LiDAR points based on range
+                projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                            self.params['preprocess']['cav_lidar_range'])
+                
+                # Keep only valid bounding boxes
+                object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+                object_bbx_center_valid, range_mask = \
+                    box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                            self.params['preprocess']['cav_lidar_range'],
+                                                            self.params['postprocess']['order'],
+                                                            return_mask=True)
+                if (len(object_bbx_center_valid) !=0):
+                    break
+        else:
+            projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
+                    self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
+
+            # Filter LiDAR points based on range
+            projected_lidar_stack_aug = mask_points_by_range(projected_lidar_stack_aug,
+                                                        self.params['preprocess']['cav_lidar_range'])
+            
+            # Keep only valid bounding boxes
+            object_bbx_center_valid = object_bbx_center_aug[mask_aug == 1]
+            object_bbx_center_valid, range_mask = \
+                box_utils.mask_boxes_outside_range_numpy(object_bbx_center_valid,
+                                                        self.params['preprocess']['cav_lidar_range'],
+                                                        self.params['postprocess']['order'],
+                                                        return_mask=True)
+                                                    
         mask[object_bbx_center_valid.shape[0]:] = 0
         object_bbx_center[:object_bbx_center_valid.shape[0]] = \
             object_bbx_center_valid
@@ -123,7 +150,7 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
         final_object_ids = [unique_object_ids[i] for i in range(len(range_mask)) if range_mask[i]]
 
         # Project 3D LiDAR data to 2D BEV image
-        self.pre_processor.process_pcd_projection(projected_lidar_stack)
+        self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
 
         # Project 3D Objects to 2D BEV image
         if (len(object_bbx_center_valid) !=0):
@@ -131,8 +158,10 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
                                                     final_object_ids, 
                                                     ego_id)
         else:
+            labels = []
+            labels.append((0, 0.0, 0.0, 0.0, 0.0))
             # Add a label with zeros
-            self.post_processor.labels = list([(0, 0.0, 0.0, 0.0, 0.0)])
+            self.post_processor.labels = labels
 
         # Return Scene TPV data
         processed_data_dict['ego'].update(
@@ -187,7 +216,7 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for batching TPV data and labels.
+        Custom collate function for batching Range-View (RV) data and labels.
 
         Parameters:
         - batch: List of dataset samples.

@@ -16,15 +16,12 @@ from hypes_yaml.yaml_utils import load_yaml
 
 
 class ObjectDetectionEvaluator:
-    def __init__(self, yaml_file_path):
+    def __init__(self, yaml_file_path, weight_file_path=None):
         self.yaml_file_path = yaml_file_path # Load config file
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU or CPU
 
         # Parse yaml data
         self.parsed_data = load_yaml(self.yaml_file_path) 
-
-        # Output folder
-        self.saved_outf = self.parsed_data['model']['args']['saved_outf']  
 
         # Sets random seed for reproducibility
         self.seed = self.parsed_data['model']['args']['seed'] 
@@ -59,14 +56,10 @@ class ObjectDetectionEvaluator:
         self.summary_name = self.parsed_data['model']['args']['summary_name']
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
-        # Load saved model weights
-        saved_path = f'{self.saved_outf}/{self.summary_name}.pth'
-        #saved_path = '/home/bruno/Workspace/Master/MscDissertation/Architectures/runs_server/tpv_train_cart_best.pth'
-
         # Ensure the model is loaded correctly
-        if not os.path.exists(saved_path):
-            raise FileNotFoundError(f"Model weights file not found: {saved_path}")
-        self.model.load(saved_path)
+        if not os.path.exists(weight_file_path):
+            raise FileNotFoundError(f"Model weights file not found: {weight_file_path}")
+        self.model.load(weight_file_path)
 
 
     def set_seed(self):
@@ -173,7 +166,6 @@ class ObjectDetectionEvaluator:
                             "labels": torch.zeros(0, dtype=torch.int64, device=self.device)
                         })
                 
-                #print("Updating Metric...")
                 # Update metrics
                 metric.update(preds, gts_processed)
                 num_samples += len(inputs)
@@ -214,7 +206,12 @@ def parse_args():
     parser.add_argument(
         "--config", 
         required=True, 
-        help="Path to the YAML configuration file (e.g., '../Architectures/hypes_yaml/tpv_single_agent.yaml')"
+        help="Path to the YAML configuration file (e.g., '/Architectures/hypes_yaml/tpv_single_agent.yaml')"
+    )
+    parser.add_argument(
+        "--weight", 
+        required=True, 
+        help="Path to the model weight file (e.g., 'Architectures/runs_server/tpv_train_cart_best.pth')"
     )
     return parser.parse_args()
 
@@ -224,7 +221,7 @@ if __name__ == '__main__':
     args = parse_args()
 
     # Initialize evaluator with YAML configuration and threshold
-    evaluator = ObjectDetectionEvaluator(yaml_file_path=args.config)
+    evaluator = ObjectDetectionEvaluator(yaml_file_path=args.config, weight_file_path=args.weight)
 
     # Evaluate the model on train, validation, and test datasets
     evaluator.evaluate_all()
