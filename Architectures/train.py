@@ -57,9 +57,9 @@ class ObjectDetectionTrainer:
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
         # Ensure the model is loaded correctly
-        if not os.path.exists(pre_weights_path):
-            raise FileNotFoundError(f"Model weights file not found: {pre_weights_path}")
-        self.model.load(pre_weights_path, show_info=False)
+        if pre_weights_path:
+            print(f"Using pre_weights from {pre_weights_path}")
+            self.model.load(pre_weights_path, show_info=False)
 
 
     def set_seed(self):
