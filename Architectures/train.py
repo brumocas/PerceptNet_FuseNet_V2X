@@ -38,8 +38,6 @@ class ObjectDetectionTrainer:
         # Load datasets
         self.train = self.dataset(params=self.parsed_data, train=True)
         self.valid = self.dataset(params=self.parsed_data, train=False)
-        self.parsed_data['validate_dir'] = self.parsed_data['test_dir']
-        self.test = self.dataset(params=self.parsed_data, train=False)
 
         # DataLoader parameters
         self.batch_size = self.parsed_data['model']['args']['batch_size']
@@ -89,8 +87,8 @@ class ObjectDetectionTrainer:
         """Training loop for the given model"""
         # Optimizer
         #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
-        #optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
-        optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-3, momentum=0.9)
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
+        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-3, momentum=0.9)
 
         # Learning rate scheduler
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
