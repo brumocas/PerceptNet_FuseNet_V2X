@@ -46,7 +46,7 @@ class BEVPreprocessor(BasePreprocessor):
         self.intensity_map = np.zeros((self.image_size[0], self.image_size[1]))
         self.range_map = np.zeros((self.image_size[0], self.image_size[1]))
 
-        # Remove the lidar points of the ego vehicle itself.
+        # Remove the lidar points of the ego vehicle itself
         pcd_points = mask_ego_points(pcd_points)
         
         # Project BEV view
@@ -147,22 +147,15 @@ class BEVPreprocessor(BasePreprocessor):
         - name: (str) Image save name
         """
 
-        L1, W1, H1, L2, W2, H2 = self.lidar_range
-
         # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
 
         if map == 'height':
             # Copy map
-            height_map = np.copy(self.height_map)
+            height_map = np.copy(self.input[0])
 
-            # Adjust zeros in the data
-            height_map[height_map == 0] = H1
-
-            # Normalize data for better visualization
-            min_val = np.min(height_map)
-            max_val = np.max(height_map)
-            height_map_normalized = ((height_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            height_map_normalized = (height_map  * 255).astype(np.uint8)
 
             # Apply gradient and save
             height_gradient_map = self.apply_gradient_map(height_map_normalized)
@@ -171,15 +164,10 @@ class BEVPreprocessor(BasePreprocessor):
 
         elif map == 'intensity':
             # Copy map
-            intensity_map = np.copy(self.intensity_map)
-
-            # Adjust zeros in the data
-            intensity_map[intensity_map == 0] = 0.6196
+            intensity_map = np.copy(self.input[1])
  
-            # Normalize data for better visualization
-            min_val = np.min(intensity_map)
-            max_val = np.max(intensity_map)
-            intensity_map_normalized = ((intensity_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            intensity_map_normalized = (intensity_map  * 255).astype(np.uint8)
 
             # Apply gradient and save
             intensity_gradient_map = self.apply_gradient_map(intensity_map_normalized)
@@ -188,16 +176,11 @@ class BEVPreprocessor(BasePreprocessor):
 
         elif map == 'range':
             # Copy map
-            range_map = np.copy(self.range_map)
-
-            # Adjust zeros in the data
-            range_map[range_map == 0] = 0
-
-            # Normalize data for better visualization
-            min_val = np.min(range_map)
-            max_val = np.max(range_map)
-            range_map_normalized = ((range_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            range_map = np.copy(self.input[2])
             
+            # Scale from 0 to 255
+            range_map_normalized = (range_map  * 255).astype(np.uint8)
+
             # Apply gradient and save
             range_gradient_map = self.apply_gradient_map(range_map_normalized)
             filename = f'{outf}/{name}.png' if name else f'{outf}/range_map.png'

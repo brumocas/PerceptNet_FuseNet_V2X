@@ -174,7 +174,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model', use_optimizer=False):
+    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model', use_scheduler=False):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -253,7 +253,7 @@ class rtdetr(nn.Module):
             # Run validation step
             avg_valid_loss = self.validate(validation_dataloader)  # Calls validation function
 
-            if use_optimizer:
+            if use_scheduler:
                 # Adjust learning rate based on validation loss
                 scheduler.step(avg_valid_loss)
 

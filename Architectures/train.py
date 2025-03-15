@@ -14,7 +14,7 @@ from hypes_yaml.yaml_utils import load_yaml
 
 
 class ObjectDetectionTrainer:
-    def __init__(self, yaml_file_path):
+    def __init__(self, yaml_file_path, pre_weights_path=None):
         self.yaml_file_path = yaml_file_path  # Load config file
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU or CPU
 
@@ -38,8 +38,6 @@ class ObjectDetectionTrainer:
         # Load datasets
         self.train = self.dataset(params=self.parsed_data, train=True)
         self.valid = self.dataset(params=self.parsed_data, train=False)
-        self.parsed_data['validate_dir'] = self.parsed_data['test_dir']
-        self.test = self.dataset(params=self.parsed_data, train=False)
 
         # DataLoader parameters
         self.batch_size = self.parsed_data['model']['args']['batch_size']
@@ -55,6 +53,11 @@ class ObjectDetectionTrainer:
         self.num_epochs = self.parsed_data['model']['args']['epochs']
         self.summary_name = self.parsed_data['model']['args']['summary_name']
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
+
+        # Ensure the model is loaded correctly
+        if pre_weights_path:
+            print(f"Using pre_weights from {pre_weights_path}")
+            self.model.load(pre_weights_path, show_info=False)
 
 
     def set_seed(self):
@@ -83,9 +86,9 @@ class ObjectDetectionTrainer:
     def train_loop(self):
         """Training loop for the given model"""
         # Optimizer
-        #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-2)
-        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-2)
-        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-2, momentum=0.9)
+        #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
+        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-3, momentum=0.9)
 
         # Learning rate scheduler
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
@@ -104,7 +107,7 @@ class ObjectDetectionTrainer:
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            use_optimizer=True
+            use_scheduler=True
         )
 
 
@@ -116,6 +119,12 @@ def parse_args():
         required=True, 
         help="Path to the YAML configuration file (e.g., '../Architectures/hypes_yaml/tpv_single_agent.yaml')"
     )
+    parser.add_argument(
+        "--pre_weights",
+        required=False,
+        default=None, 
+        help="Path to the pretrained model weights (e.g., 'Architectures/runs_server/tpv_train_cart_best.pth')"
+    )
     return parser.parse_args()
 
 
@@ -124,7 +133,7 @@ if __name__ == '__main__':
     args = parse_args()
 
     # Initialize evaluator with YAML configuration and threshold
-    trainer = ObjectDetectionTrainer(yaml_file_path=args.config)
+    trainer = ObjectDetectionTrainer(yaml_file_path=args.config, pre_weights_path=args.pre_weights)
 
     # Run inference
     trainer.train_loop()

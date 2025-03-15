@@ -148,7 +148,7 @@ class TPVPreprocessor(BasePreprocessor):
 
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
-        img_row_aux = 128  # Temporary reduced row size
+        img_row_aux = 256  # Temporary reduced row size
 
         # Define scaling factors
         range_y = W2 - W1
@@ -191,7 +191,7 @@ class TPVPreprocessor(BasePreprocessor):
         self.front_map = np.pad(front_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
 
         # Ensure `front_mask` is updated
-        self.front_mask = (self.front_map > 0).astype(int)
+        self.front_mask[v, u] = 1
 
 
     def project_points_to_side_map(self, points):
@@ -208,7 +208,7 @@ class TPVPreprocessor(BasePreprocessor):
 
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
-        img_row_aux = 128  # Temporary reduced row size
+        img_row_aux = 256  # Temporary reduced row size
 
         # Define scaling factors
         range_x = L2 - L1
@@ -251,8 +251,7 @@ class TPVPreprocessor(BasePreprocessor):
         self.side_map = np.pad(side_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
 
         # Ensure `side_mask` is updated
-        self.side_mask = (self.side_map > 0).astype(int)
-
+        self.side_mask[v, u] = 1
 
 
     def view_map(self, map='bev', outf='outf/', name=None):
@@ -265,25 +264,15 @@ class TPVPreprocessor(BasePreprocessor):
         - name: (str) Image save name
         """
 
-        L1, W1, H1, L2, W2, H2 = self.lidar_range
-
         # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
 
         if map == 'bev':
             # Copy map
-            bev_map = np.copy(self.bev_map)
+            bev_map = np.copy(self.input[0])
 
-            # Adjust according to feature parameter
-            if self.feature_params == 'distance':
-                bev_map[bev_map == 0] = H1
-            elif self.feature_params == 'intensity':
-                bev_map[bev_map == 0] = np.min(bev_map)
-
-            # Normalize data for better visualization
-            min_val = np.min(bev_map)
-            max_val = np.max(bev_map)
-            bev_map_normalized = ((bev_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            bev_map_normalized = (bev_map * 255).astype(np.uint8)
 
             # Apply gradient and save
             bev_gradient_map = self.apply_gradient_map(bev_map_normalized)
@@ -292,18 +281,10 @@ class TPVPreprocessor(BasePreprocessor):
 
         elif map == 'front':
             # Copy map
-            front_map = np.copy(self.front_map)
-
-            # Adjust according to feature parameter
-            if self.feature_params == 'distance':
-                front_map[front_map == 0] = W1
-            elif self.feature_params == 'intensity':
-                front_map[front_map == 0] = np.min(front_map)
+            front_map = np.copy(self.input[1])
             
-            # Normalize data for better visualization
-            min_val = np.min(front_map)
-            max_val = np.max(front_map)
-            front_map_normalized = ((front_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            front_map_normalized = (front_map * 255).astype(np.uint8)
 
             # Apply gradient and save
             front_gradient_map = self.apply_gradient_map(front_map_normalized)
@@ -312,18 +293,10 @@ class TPVPreprocessor(BasePreprocessor):
 
         elif map == 'side':
             # Copy map
-            side_map = np.copy(self.side_map)
-
-            # Adjust according to feature parameter
-            if self.feature_params == 'distance':
-                side_map[side_map == 0] = L1
-            elif self.feature_params == 'intensity':
-                side_map[side_map == 0] = np.min(side_map)
+            side_map = np.copy(self.input[2])
             
-            # Normalize data for better visualization
-            min_val = np.min(side_map)
-            max_val = np.max(side_map)
-            side_map_normalized = ((side_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            side_map_normalized = (side_map * 255).astype(np.uint8)
             
             # Apply gradient and save
             side_gradient_map = self.apply_gradient_map(side_map_normalized)

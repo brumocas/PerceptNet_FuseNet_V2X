@@ -36,7 +36,7 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
         self.pre_processor = TPVPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = TPVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         # Param to test Single Agent using all GTS
-        self.eval_single_agent = False
+        self.eval_single_agent = True
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
