@@ -298,10 +298,8 @@ class BEVSingleAgentDataset(basedataset.BaseDataset):
             # Convert BEV image to uint8 for visualization
             bev_map = np.copy(bev_map)  # Ensure modification doesn't affect original input
 
-            # Normalize data for better visualization
-            min_val = np.min(bev_map)
-            max_val = np.max(bev_map)
-            bev_map_normalized = ((bev_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            bev_map_normalized = (bev_map * 255).astype(np.uint8)
 
             # Get map image with gradient applied
             labeled_image = self.apply_gradient_map(bev_map_normalized)  # Use labeled_image instead of gradient_map
