@@ -274,12 +274,12 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
         self.pre_processor.view_map('side', outf=os.path.join(outf, "side/"), name=name)
 
 
-    def view_labels(self, tpv_labels, bev_map=None, outf="outf", name=None):
+    def view_labels(self, bev_labels, bev_map=None, outf="outf", name=None):
         """
-        Saves an image of the TPV label from a given map.
+        Saves an image of the BEV label from a given map.
 
         Parameters:
-        - tpv_labels: (N, 5) Array with the bev map labels.
+        - bev_labels: (N, 5) Array with the BEV map labels.
         - bev_map: Optional base image for visualization. If None, a black background is used.
         - outf: Output folder.
         - name: Labeled map save name.
@@ -295,16 +295,14 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
             # Convert BEV image to uint8 for visualization
             bev_map = np.copy(bev_map)  # Ensure modification doesn't affect original input
 
-            # Normalize data for better visualization
-            min_val = np.min(bev_map)
-            max_val = np.max(bev_map)
-            bev_map_normalized = ((bev_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
+            # Scale from 0 to 255
+            bev_map_normalized = (bev_map * 255).astype(np.uint8)
 
             # Get map image with gradient applied
             labeled_image = self.apply_gradient_map(bev_map_normalized)  # Use labeled_image instead of gradient_map
 
         # Draw Bounding Boxes & Labels
-        for obj_id, xc, yc, w, h in tpv_labels:
+        for obj_id, xc, yc, w, h in bev_labels:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
             x_min = int((xc - w / 2) * self.post_processor.width)
             x_max = int((xc + w / 2) * self.post_processor.width)
