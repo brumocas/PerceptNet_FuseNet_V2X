@@ -43,10 +43,12 @@ data_augment:
     ALONG_AXIS_LIST: [ 'x' ]
 
   - NAME: random_world_rotation
-    WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
 
   - NAME: random_world_scaling
-    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
 
 
 # model params-related
@@ -55,11 +57,11 @@ model:
   args:
     num_classes: 1 # Model number of classes
     num_channels: 3 # Input model number of channels
-    seed: 0 # Random seed
-    batch_size: 32 # Batch size
-    num_workers: 16 # Dataloader number of workers
-    lr: 3e-4 # Learning rate
+    seed: 12 # Random seed
+    batch_size: 4 # Batch size
+    num_workers: 8 # Dataloader number of workers
+    lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'tpv_train_cart_1' # Training summary name
-    saved_outf: 'runs_server/' # Output for the saved model (train/inference and eval)
+    summary_name: 'tpv_train_cart_12_warm_up' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
