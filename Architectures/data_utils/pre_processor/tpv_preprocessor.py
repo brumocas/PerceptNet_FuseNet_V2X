@@ -25,6 +25,7 @@ class TPVPreprocessor(BasePreprocessor):
         self.order = self.params['order']
         self.feature_params = self.params['feature']
         self.normalization_params = None
+        self.aux_resol = 128
 
 
     def process_pcd_projection(self, pcd_points):
@@ -148,7 +149,7 @@ class TPVPreprocessor(BasePreprocessor):
 
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
-        img_row_aux = 256  # Temporary reduced row size
+        img_row_aux = self.aux_resol  # Temporary reduced row size
 
         # Define scaling factors
         range_y = W2 - W1
@@ -208,7 +209,7 @@ class TPVPreprocessor(BasePreprocessor):
 
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
-        img_row_aux = 256  # Temporary reduced row size
+        img_row_aux = self.aux_resol  # Temporary reduced row size
 
         # Define scaling factors
         range_x = L2 - L1

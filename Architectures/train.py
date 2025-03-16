@@ -81,22 +81,35 @@ class ObjectDetectionTrainer:
                 self.dataset = TPVEarlyFusionDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")   
+    
+
+    # Define the warm-up function
+    def warmup_fn(self, epoch, warmup_epochs=10):
+        """Returns a learning rate scale factor for warm-up"""
+        if epoch < warmup_epochs:
+            return (epoch + 1) / warmup_epochs  # Linear scale (0 → 1)
+        return 1.0  # Keep LR constant after warm-up
         
 
     def train_loop(self):
         """Training loop for the given model"""
         # Optimizer
-        #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
-        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-3)
-        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-3, momentum=0.9)
+        #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
+        #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-4, momentum=0.9)
 
-        # Learning rate scheduler
+        """
+        # Learning rate scheduler (ReduceLROnPlateau)
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
             mode='min',
             factor=0.5,
             patience=3
         )
+        """
+    
+        # Learning rate scheduler (Warm-Up scheduler)
+        scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
 
         # Train the model
         self.model.train(
