@@ -139,7 +139,8 @@ class rtdetr(nn.Module):
     @staticmethod
     def create_batch_dict(targets):
         """
-        Creates a dictionary used for the denoising during training
+        Creates a dictionary used for the denoising during training.
+        Filters out any all-zero targets.
 
         Parameters:
         - targets: Batch labels and bboxes 
@@ -154,12 +155,19 @@ class rtdetr(nn.Module):
 
         # Iterate through each batch image
         for i, image_targets in enumerate(targets):
-            num_bboxes = image_targets.shape[0]
+            valid_targets = []
+            
+            # Filter out all-zero targets
+            for target in image_targets:
+                if torch.sum(target) > 0:  # Check if target contains non-zero values
+                    valid_targets.append(target)
+            
+            num_bboxes = len(valid_targets)
             batch["gt_groups"].append(num_bboxes)
 
             for j in range(num_bboxes):
-                class_id = image_targets[j][0].item()
-                xc, yc, w, h = list(image_targets[j][1:])
+                class_id = valid_targets[j][0].item()
+                xc, yc, w, h = list(valid_targets[j][1:])
 
                 batch["cls"].append(class_id)
                 batch["bboxes"].append([xc, yc, w, h])
