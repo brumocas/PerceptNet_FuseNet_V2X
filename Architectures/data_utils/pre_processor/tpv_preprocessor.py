@@ -23,9 +23,8 @@ class TPVPreprocessor(BasePreprocessor):
         self.image_size = (self.height, self.width)
         self.lidar_range = self.params['cav_lidar_range']  # Expecting (x_min, x_max, y_min, y_max, z_min, z_max)
         self.order = self.params['order']
-        self.feature_params = self.params['feature']
         self.normalization_params = None
-        self.aux_resol = 128
+        self.aux_resol = self.params['aux_resolution']
 
 
     def process_pcd_projection(self, pcd_points):
@@ -114,14 +113,8 @@ class TPVPreprocessor(BasePreprocessor):
         u = u[mask]
         v = v[mask]
 
-        # Select feature based on 'feature_param'
-        if self.feature_params == 'distance':
-            # Calculate Euclidean distance from the LIDAR origin (L1, W1, H1) if distance is desired
-            feature = filtered_points[:, 2]
-        elif self.feature_params == 'intensity':
-            feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
-        else:
-            raise ValueError("Invalid feature_param. Use 'distance' or 'intensity'.")
+        # Calculate Euclidean distance from the LIDAR origin (L1, W1, H1) if distance is desired
+        feature = filtered_points[:, 2]
 
         # Set feature values for the BEV map (Max intensity or distance of the point to the projection)
         for i in range(len(u)):
@@ -175,10 +168,8 @@ class TPVPreprocessor(BasePreprocessor):
         u = u[mask]
         v = v[mask]
 
-        if self.feature_params == 'distance':
-            feature = filtered_points[:, 0]  # Extract distance values for the filtered points
-        elif self.feature_params == 'intensity':
-            feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
+        # Extract distance values for the filtered points
+        feature = filtered_points[:, 0] 
 
         # Set intensity values for the front map (Max intensity or distance of the point to the projection)
         for i in range(len(u)):
@@ -235,10 +226,8 @@ class TPVPreprocessor(BasePreprocessor):
         u = u[mask]
         v = v[mask]
 
-        if self.feature_params == 'distance':
-            feature = filtered_points[:, 1]  # Extract distance values for the filtered points
-        elif self.feature_params == 'intensity':
-            feature = filtered_points[:, 3]  # Extract intensity values for the filtered points
+        # Extract distance values for the filtered points
+        feature = filtered_points[:, 1]  
 
         # Set intensity values for the side map (Max intensity or distance of the point)
         for i in range(len(u)):
@@ -338,25 +327,7 @@ class TPVPreprocessor(BasePreprocessor):
 
         # Save image
         cv2.imwrite(filename, mask_image)
-       
 
-    @staticmethod
-    def apply_gradient_map(map_data):
-        """
-        Create a colormap for gradient (using OpenCV's COLORMAP_JET which gives a blue to red gradient)
-
-        Returns:
-        gradient_map: (w, h) gradient map array from 0 to 255 
-        """
-
-        # Ensure the map is in the range [0, 255]
-        map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
-        
-        # The 'JET' colormap ranges from blue (low values) to red (high values)
-        gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
-
-        return gradient_map
-    
 
     def normalize(self):
         """
@@ -373,12 +344,10 @@ class TPVPreprocessor(BasePreprocessor):
 
             # Get feature name
             alias = self.alias(i)
-            if alias not in self.normalization_params[self.feature_params]:
-                raise KeyError(f"Missing normalization parameters for {alias}")
             
             # Get min and max param values
-            min_val = self.normalization_params[self.feature_params][alias]["min"]  # Scalar min
-            max_val = self.normalization_params[self.feature_params][alias]["max"]  # Scalar max
+            min_val = self.normalization_params[alias]["min"]  # Scalar min
+            max_val = self.normalization_params[alias]["max"]  # Scalar max
 
             # Compute normalized data using min-max scaling
             normalized_data = np.clip((data - min_val) / (max_val - min_val + 1e-8), 0, 1)
@@ -403,16 +372,10 @@ class TPVPreprocessor(BasePreprocessor):
         L1, W1, H1, L2, W2, H2 = self.params["cav_lidar_range"]
 
         return {
-            "distance": {  # Normalization params for distance
+            # Normalization params for distance
                 "bev": {"min": H1, "max": H2}, 
                 "front": {"min": W1, "max": W2},
                 "side": {"min": L1, "max": L2}
-            },
-            "intensity": {  # Normalization params for intensity
-                "bev": {"min": 0.6196, "max": 0.9922}, 
-                "front": {"min": 0.6196, "max": 0.9922},
-                "side": {"min": 0.6196, "max": 0.9922}
-            }
         }
     
     
