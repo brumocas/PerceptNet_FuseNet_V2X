@@ -55,7 +55,7 @@ class ObjectDetectionTrainer:
         self.summary_name = self.parsed_data['model']['args']['summary_name']
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
-        # Ensure the model is loaded correctly
+        # Load pre weights if desired
         if pre_weights_path:
             print(f"Using pre_weights from {pre_weights_path}")
             self.model.load(pre_weights_path, show_info=False)
@@ -110,7 +110,7 @@ class ObjectDetectionTrainer:
             patience=3
         )
         
-    
+
         # Learning rate scheduler (Warm-Up scheduler)
         #scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
 
