@@ -182,7 +182,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model', use_scheduler=False):
+    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model', use_scheduler=True, mixed_precision=False):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -235,7 +235,7 @@ class rtdetr(nn.Module):
                 optimizer.zero_grad()
 
                 # Forward pass with mixed precision 
-                with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=True):
+                with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=mixed_precision):
                     dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta = self.forward(images, target_dict)
 
                     # Compute loss
@@ -327,38 +327,6 @@ class rtdetr(nn.Module):
         # Compute average validation loss
         avg_val_loss = total_val_loss / validation_dataloader.__len__()
         return avg_val_loss
-
-
-    """ 
-    def inference(self, input, threshold=0.25):
-
-        RT-DETR model inference
-
-        Parameters:
-        - input: Image for prediction
-        - threshold: Confidence threshold to remove bboxes by score
-
-        Returns:
-        
-
-        # Enable prediction mode
-        self.predict = True
-
-        # RT-DETR forward
-        bboxes, scores = self.forward(input)
-
-        # Filter Bboxes based on the confidence threshold
-
-        # Squeeze scores to match bbox dimensions
-        scores = scores.squeeze(-1)  # Convert from [300, 1] to [300]
-
-        # Filter based on the threshold
-        filtered_indices = scores > threshold
-        filtered_bboxes = bboxes[filtered_indices]
-        filtered_scores = scores[filtered_indices]
-
-        return filtered_bboxes, filtered_scores, filtered_indices
-    """
 
 
     def load(self, weight_path, show_info=True):
