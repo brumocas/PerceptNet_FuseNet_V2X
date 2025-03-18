@@ -98,7 +98,7 @@ class ObjectDetectionTrainer:
         optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
         #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-4, momentum=0.9)
 
-        """
+        
         # Learning rate scheduler (ReduceLROnPlateau)
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
@@ -106,10 +106,10 @@ class ObjectDetectionTrainer:
             factor=0.5,
             patience=3
         )
-        """
+        
     
         # Learning rate scheduler (Warm-Up scheduler)
-        scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
+        #scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
 
         # Train the model
         self.model.train(
@@ -120,7 +120,8 @@ class ObjectDetectionTrainer:
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            use_scheduler=True
+            use_scheduler=True,
+            mixed_precision=False
         )
 
 
