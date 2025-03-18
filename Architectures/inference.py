@@ -11,6 +11,7 @@ from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
 from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
+from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -82,9 +83,11 @@ class ObjectDetectionInference:
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
         elif self.name == "tpv_early_fusion":
-                self.dataset = TPVEarlyFusionDataset
+            self.dataset = TPVEarlyFusionDataset
+        elif self.name == "fpv_single_agent":
+            self.dataset = FPVSingleAgentDataset
         else:
-            raise ValueError(f"Unsupported dataset name: {self.name}")  
+            raise ValueError(f"Unsupported dataset name: {self.name}")   
         
 
     def inference(self, dataloader, num_inferences):
