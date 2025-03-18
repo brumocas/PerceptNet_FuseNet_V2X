@@ -3,6 +3,7 @@
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
 import numpy as np
+import cv2
 
 from utils import pcd_utils
 
@@ -43,3 +44,21 @@ class BasePreprocessor(object):
         data_dict['downsample_lidar'] = pcd_np
 
         return data_dict
+    
+
+    @staticmethod
+    def apply_gradient_map(map_data):
+        """
+        Create a colormap for gradient (using OpenCV's COLORMAP_JET which gives a blue to red gradient)
+
+        Returns:
+        gradient_map: (w, h) gradient map array from 0 to 255 
+        """
+
+        # Ensure the map is in the range [0, 255]
+        map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
+        
+        # The 'JET' colormap ranges from blue (low values) to red (high values)
+        gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
+
+        return gradient_map
