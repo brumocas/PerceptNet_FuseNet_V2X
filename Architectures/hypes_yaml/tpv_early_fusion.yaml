@@ -4,6 +4,7 @@ validate_dir: "../Datasets/OPV2V/validate"
 test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
+# Server Dataset path
 #root_dir: "/data/v2x/OPV2V/train"
 #validate_dir: "/data/v2x/OPV2V/validate"
 #test_dir: "/data/v2x/OPV2V/test"
@@ -26,7 +27,7 @@ preprocess:
     height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  feature: 'distance' # distance or intensity
+  aux_resolution: 128 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -47,10 +48,12 @@ data_augment:
     ALONG_AXIS_LIST: [ 'x' ]
 
   - NAME: random_world_rotation
-    WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
 
   - NAME: random_world_scaling
-    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
 
 
 # model params-related
@@ -60,10 +63,10 @@ model:
     num_classes: 1 # Model number of classes
     num_channels: 3 # Input model number of channels
     seed: 0 # Random seed
-    batch_size: 1 # Batch size
+    batch_size: 4 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
-    epochs: 10 # Training number of epochs
+    epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'tpv_early_fusion_cart_42' # Training summary name
+    summary_name: 'tpv_early_fusion' # Training summary name
     saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
