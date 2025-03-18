@@ -263,8 +263,8 @@ class rtdetr(nn.Module):
 
             if use_scheduler:
                 # Adjust learning rate based on validation loss
-                #scheduler.step(avg_valid_loss) # If using reducelronplateau
-                scheduler.step() # If using linear warm-up
+                scheduler.step(avg_valid_loss) # If using reducelronplateau
+                #scheduler.step() # If using linear warm-up
 
             # Print losses for the epoch
             print(f"Train Loss: {avg_train_loss:.4f} | Val Loss: {avg_valid_loss:.4f}")
