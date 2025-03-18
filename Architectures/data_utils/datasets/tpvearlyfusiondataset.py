@@ -15,7 +15,7 @@ import cv2
 from torch.utils.data import DataLoader
 from collections import OrderedDict
 from utils import box_utils
-from data_utils.post_processor.tpv_postprocessor import TPVPostprocessor
+from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
 from data_utils.pre_processor.tpv_preprocessor import TPVPreprocessor
 from utils.pcd_utils import \
@@ -34,7 +34,7 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
     def __init__(self, params, train=True):
         super(TPVEarlyFusionDataset, self).__init__(params, train)
         self.pre_processor = TPVPreprocessor(preprocess_params=params['preprocess'], train=train)
-        self.post_processor = TPVPostprocessor(postprocessor_params=params['postprocess'], train=train)
+        self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         # Param to test Single Agent using all GTS
         self.eval_single_agent = False
 

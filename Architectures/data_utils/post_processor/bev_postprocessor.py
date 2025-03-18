@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Birds Eye View (BEV )postprocessor
+Birds Eye View (BEV) postprocessor
 """
 
 import cv2
