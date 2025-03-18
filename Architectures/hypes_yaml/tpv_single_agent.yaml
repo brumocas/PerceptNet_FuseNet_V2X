@@ -4,6 +4,7 @@ validate_dir: "../Datasets/OPV2V/validate"
 test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
+# Server Dataset path
 #root_dir: "/data/v2x/OPV2V/train"
 #validate_dir: "/data/v2x/OPV2V/validate"
 #test_dir: "/data/v2x/OPV2V/test"
@@ -22,7 +23,7 @@ preprocess:
     height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  feature: 'distance' # distance or intensity
+  aux_resolution: 128 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -57,11 +58,11 @@ model:
   args:
     num_classes: 1 # Model number of classes
     num_channels: 3 # Input model number of channels
-    seed: 12 # Random seed
+    seed: 0 # Random seed
     batch_size: 4 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'tpv_train_cart_12_warm_up' # Training summary name
+    summary_name: 'tpv_single_agent' # Training summary name
     saved_outf: 'runs/' # Output for the saved model (train/inference and eval)

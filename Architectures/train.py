@@ -10,6 +10,7 @@ from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
 from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
+from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -54,7 +55,7 @@ class ObjectDetectionTrainer:
         self.summary_name = self.parsed_data['model']['args']['summary_name']
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
-        # Ensure the model is loaded correctly
+        # Load pre weights if desired
         if pre_weights_path:
             print(f"Using pre_weights from {pre_weights_path}")
             self.model.load(pre_weights_path, show_info=False)
@@ -78,7 +79,9 @@ class ObjectDetectionTrainer:
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
         elif self.name == "tpv_early_fusion":
-                self.dataset = TPVEarlyFusionDataset
+            self.dataset = TPVEarlyFusionDataset
+        elif self.name == "fpv_single_agent":
+            self.dataset = FPVSingleAgentDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")   
     
@@ -98,7 +101,7 @@ class ObjectDetectionTrainer:
         optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
         #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-4, momentum=0.9)
 
-        """
+        
         # Learning rate scheduler (ReduceLROnPlateau)
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
@@ -106,10 +109,10 @@ class ObjectDetectionTrainer:
             factor=0.5,
             patience=3
         )
-        """
-    
+        
+
         # Learning rate scheduler (Warm-Up scheduler)
-        scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
+        #scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
 
         # Train the model
         self.model.train(
@@ -120,7 +123,8 @@ class ObjectDetectionTrainer:
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            use_scheduler=True
+            use_scheduler=True,
+            mixed_precision=False
         )
 
 

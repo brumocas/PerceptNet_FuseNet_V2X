@@ -15,7 +15,7 @@ import cv2
 from torch.utils.data import DataLoader
 from collections import OrderedDict
 from utils import box_utils
-from data_utils.post_processor.tpv_postprocessor import TPVPostprocessor
+from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
 from data_utils.pre_processor.tpv_preprocessor import TPVPreprocessor
 from utils.pcd_utils import \
@@ -34,9 +34,9 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
     def __init__(self, params, train=True):
         super(TPVEarlyFusionDataset, self).__init__(params, train)
         self.pre_processor = TPVPreprocessor(preprocess_params=params['preprocess'], train=train)
-        self.post_processor = TPVPostprocessor(postprocessor_params=params['postprocess'], train=train)
+        self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         # Param to test Single Agent using all GTS
-        self.eval_single_agent = True
+        self.eval_single_agent = False
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -247,11 +247,32 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
             label_batch = torch.stack(label_list)
         except RuntimeError:
             # Labels have varying sizes; pad to the max size in the batch
-            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
-            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
+            max_shape = []
+            # Get the maximum size for each dimension
+            for dim_idx in range(max(lbl.ndim for lbl in label_list)):
+                max_dim = max((lbl.shape[dim_idx] if dim_idx < lbl.ndim else 0) for lbl in label_list)
+                max_shape.append(max_dim)
+            
+            # Ensure no dimensions are zero
+            max_shape = [max(1, dim) for dim in max_shape]
+            
+            # Create zero-padded tensor
+            label_batch = torch.zeros((len(label_list), *max_shape), dtype=torch.float32)
+            
             for i, lbl in enumerate(label_list):
-                slices = tuple(slice(0, s) for s in lbl.shape)
-                label_batch[i][slices] = lbl  # Copy data into the padded tensor
+                # Handle the case where a label might have fewer dimensions
+                if lbl.numel() > 0:  # Only try to copy if the tensor is not empty
+                    # Create slices that match the actual shape of the label
+                    slices = tuple(slice(0, min(s, max_shape[idx])) for idx, s in enumerate(lbl.shape))
+                    # Create the destination slices in the padded tensor
+                    dest_slices = (i,) + slices
+                    # Copy the data, reshaping if necessary
+                    if len(slices) < len(max_shape):
+                        # Reshape lbl to match the expected dimensions
+                        new_shape = lbl.shape + (1,) * (len(max_shape) - len(slices))
+                        label_batch[dest_slices] = lbl.reshape(new_shape)
+                    else:
+                        label_batch[dest_slices] = lbl
 
         # Store batched data in output dictionary
         output_dict['ego'].update({'tpv_dict': tpv_batch, 'label_dict': label_batch})
