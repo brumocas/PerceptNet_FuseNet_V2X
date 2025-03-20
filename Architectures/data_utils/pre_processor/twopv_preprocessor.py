@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar data to Tri-Perspective View (TPV) representation
+Convert 3D lidar data to Two-Perspective View (TwoPV) representation
 """
 
 import numpy as np
@@ -189,7 +189,7 @@ class TwoPVPreprocessor(BasePreprocessor):
 
     def view_map(self, map='front', outf='outf/', name=None):
         """
-        Save TPV perspectives
+        Save TwoPV perspectives
         
         Parameters:
         - map: (str) Desired map to visualize  ('front', or 'side').
@@ -227,7 +227,7 @@ class TwoPVPreprocessor(BasePreprocessor):
 
     def view_mask(self, map='front', outf='outf/'):   
         """
-        Save TPV masks
+        Save TwoPV masks
 
         - 0 values → White
         - 1 values → Blue
@@ -259,7 +259,7 @@ class TwoPVPreprocessor(BasePreprocessor):
 
     def normalize(self):
         """
-        Normalize TPV inputs using min-max scaling and update self.input
+        Normalize TwoPV inputs using min-max scaling and update self.input
         
         Updates:
         self.input: (N, 3) Normalized input data from 0 to 1
