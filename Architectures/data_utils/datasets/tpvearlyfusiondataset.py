@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for early fusion
+Dataset class for Full-Perspective-View (FPV) Early Fusion 
 """
 
 import random
@@ -29,14 +29,12 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 class TPVEarlyFusionDataset(basedataset.BaseDataset):
     """
     Dataset for Early Fusion perception under cartesian TPV projections (bev, front, side)
-    Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
         super(TPVEarlyFusionDataset, self).__init__(params, train)
         self.pre_processor = TPVPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
-        # Param to test Single Agent using all GTS
-        self.eval_single_agent = False
+        self.eval_single_agent = False  # Param to test Single Agent using all GTS
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -216,7 +214,7 @@ class TPVEarlyFusionDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for batching Range-View (RV) data and labels.
+        Custom collate function for batching TPV data and labels.
 
         Parameters:
         - batch: List of dataset samples.

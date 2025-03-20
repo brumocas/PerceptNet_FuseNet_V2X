@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for FPV single agent detection
+Dataset class for Full-Perspective-View (FPV) single agent
 """
 
 import random
@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class FPVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under cartesian FPV projections (bev, front, side, top_cylindrical, front_cylindrical)
+    Dataset for Single Agent perception under FPV projections (bev, front, side, top_cylindrical, front_cylindrical)
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
@@ -145,7 +145,7 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
             self.post_processor.labels = labels
             
 
-        # Return Scene TPV data
+        # Return Scene FPV data
         processed_data_dict['ego'].update(
             {'fpv_dict': self.pre_processor.input,
              'label_dict': self.post_processor.labels})
@@ -208,16 +208,16 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
         """
         output_dict = {'ego': {}}
         
-        tpv_list = []
+        fpv_list = []
         label_list = []
 
         for sample in batch:
             ego_data = sample['ego']
-            tpv_list.append(ego_data['fpv_dict'])
+            fpv_list.append(ego_data['fpv_dict'])
             label_list.append(ego_data['label_dict'])
 
-        # Convert rv_list into a tensor
-        tpv_batch = torch.from_numpy(np.array(tpv_list)) if isinstance(tpv_list[0], np.ndarray) else torch.stack(tpv_list)
+        # Convert fpv_list into a tensor
+        fpv_batch = torch.from_numpy(np.array(fpv_list)) if isinstance(fpv_list[0], np.ndarray) else torch.stack(fpv_list)
 
         # Ensure label_list elements are converted to tensors correctly
         if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
@@ -236,7 +236,7 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
                 label_batch[i][slices] = lbl  # Copy data into the padded tensor
 
         # Store batched data in output dictionary
-        output_dict['ego'].update({'fpv_dict': tpv_batch, 'label_dict': label_batch})
+        output_dict['ego'].update({'fpv_dict': fpv_batch, 'label_dict': label_batch})
 
         return output_dict
 
@@ -252,8 +252,8 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
 
         # Retrieve the Range-View input and labels
         ego_data = self.__getitem__(idx)['ego']
-        tpv_input = ego_data['fpv_dict']
-        tpv_labels = ego_data['label_dict']
+        fpv_input = ego_data['fpv_dict']
+        fpv_labels = ego_data['label_dict']
 
         # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
@@ -262,7 +262,7 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
         name = f"scene_{idx}"
 
         # Visualize and save labels
-        self.view_labels(tpv_labels, tpv_input[0], outf=os.path.join(outf, "label/"), name=name)
+        self.view_labels(fpv_labels, fpv_input[0], outf=os.path.join(outf, "label/"), name=name)
 
         # View Bev map and save
         self.pre_processor.view_map('bev', outf=os.path.join(outf, "bev/"), name=name)

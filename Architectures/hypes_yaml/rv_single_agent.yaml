@@ -39,16 +39,18 @@ postprocess:
   max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
-# data augmentation-related (TODO: Not implemented for now)
+# data augmentation-related
 data_augment:
   - NAME: random_world_flip
     ALONG_AXIS_LIST: [ 'x' ]
 
   - NAME: random_world_rotation
-    WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
 
   - NAME: random_world_scaling
-    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
 
 
 # model params-related
@@ -58,10 +60,10 @@ model:
     num_classes: 1 # Model number of classes
     num_channels: 2 # Input model number of channels
     seed: 42 # Random seed
-    batch_size: 8 # Batch size
-    num_workers: 8 # Dataloader number of workers
+    batch_size: 32 # Batch size
+    num_workers: 16 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'rv_train' # Training summary name
+    summary_name: 'rv_train_42' # Training summary name
     saved_outf: 'runs_server/' # Output for the saved model (train/inference and eval)

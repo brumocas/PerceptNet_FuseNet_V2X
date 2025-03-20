@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Birds Eye View single agent detection
+Dataset class for Birds Eye View (BEV) single agent
 """
 
 import random
@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class BEVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Early Fusion perception under BEV projections (height, intensity, range)
+    Dataset for Single Agent perception under BEV projections (height, intensity, range)
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
