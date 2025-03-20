@@ -23,13 +23,13 @@ preprocess:
     height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  aux_resolution: 128 # Aux resol used for the channels discretization
+  aux_resolution: 640 # Aux resol used for the channels discretization
 
 
 # postprocess-related
 postprocess:
-  # options: TPVPostprocessor
-  core_method: 'TPVPostprocessor'
+  # options: BEVPostprocessor
+  core_method: 'BEVPostprocessor'
   args:
     width: *width 
     height: *height
@@ -58,11 +58,11 @@ model:
   args:
     num_classes: 1 # Model number of classes
     num_channels: 5 # Input model number of channels
-    seed: 0 # Random seed
-    batch_size: 2 # Batch size
-    num_workers: 8 # Dataloader number of workers
+    seed: 42 # Random seed
+    batch_size: 16 # Batch size
+    num_workers: 16 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent' # Training summary name
+    summary_name: 'fpv_single_agent_42_640' # Training summary name
     saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
