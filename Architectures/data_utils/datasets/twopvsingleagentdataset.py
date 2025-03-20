@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for cartesian 2PV single agent detection
+Dataset class for cartesian Two-Perspective-View (TwoPV) single agent
 """
 
 import random
@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class TwoPVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under cartesian TwoPV projections (front, side)
+    Dataset for Single Agent perception under TwoPV projections (front, side)
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
