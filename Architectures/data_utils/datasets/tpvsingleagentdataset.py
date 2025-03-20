@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for cartesian TPV single agent detection
+Dataset class for Tri-Perspective-View single agent
 """
 
 import random
@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class TPVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under cartesian TPV projections (bev, front, side)
+    Dataset for Single Agent perception TPV projections (bev, front, side)
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
@@ -275,7 +275,7 @@ class TPVSingleAgentDataset(basedataset.BaseDataset):
 
     def view_labels(self, bev_labels, bev_map=None, outf="outf", name=None):
         """
-        Saves an image of the BEV label from a given map.
+        Saves an image of the TPV label from a given map.
 
         Parameters:
         - bev_labels: (N, 5) Array with the BEV map labels.
