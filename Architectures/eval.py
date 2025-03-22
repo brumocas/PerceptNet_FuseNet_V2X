@@ -15,6 +15,7 @@ from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
 from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from data_utils.datasets.twopvsingleagentdataset import TwoPVSingleAgentDataset
 from data_utils.datasets.gbevsingleagentdataset import GBEVSingleAgentDataset
+from data_utils.datasets.gbevearlyfusiondataset import GBEVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -90,6 +91,8 @@ class ObjectDetectionEvaluator:
             self.dataset = TwoPVSingleAgentDataset
         elif self.name == "gbev_single_agent":
             self.dataset = GBEVSingleAgentDataset
+        elif self.name == "gbev_early_fusion":
+            self.dataset = GBEVEarlyFusionDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")    
     
