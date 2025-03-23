@@ -96,7 +96,7 @@ class ObjectDetectionTrainer:
     
 
     # Define the warm-up function
-    def warmup_fn(self, epoch, warmup_epochs=10):
+    def warmup_fn(self, epoch, warmup_epochs=5):
         """Returns a learning rate scale factor for warm-up"""
         if epoch < warmup_epochs:
             return (epoch + 1) / warmup_epochs  # Linear scale (0 → 1)
@@ -105,35 +105,39 @@ class ObjectDetectionTrainer:
 
     def train_loop(self):
         """Training loop for the given model"""
+
+        # Train metric
+        #metric = 'loss' # 'map' or 'loss'
+        metric = 'map' # 'map' or 'loss'
+
         # Optimizer
         #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
-        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
         #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-4, momentum=0.9)
-
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
         
         # Learning rate scheduler (ReduceLROnPlateau)
-        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        scheduler_ROP = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
-            mode='min',
+            mode = 'max' if metric.lower() == 'map' else 'min',
             factor=0.5,
             patience=3
         )
         
-
         # Learning rate scheduler (Warm-Up scheduler)
-        #scheduler =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
+        scheduler_WP =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
 
         # Train the model
         self.model.train(
             train_dataloader=self.train_dl,
             validation_dataloader=self.valid_dl,
             optimizer=optimizer,
-            scheduler=scheduler,
+            validation_metric=metric,
+            scheduler_ROP=scheduler_ROP,
+            scheduler_WP=scheduler_WP,
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            use_scheduler=True,
-            mixed_precision=False
+            mixed_precision=True
         )
 
 
