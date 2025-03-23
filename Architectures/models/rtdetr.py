@@ -4,6 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from ultralytics import RTDETR
 from ultralytics.models.utils.loss import RTDETRDetectionLoss
+from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 
@@ -11,7 +12,13 @@ import torch
 import torch.nn as nn
 
 class rtdetr(nn.Module):
+    """
+    RT-DETR model class for model training and model loading
+    """
     def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, predict=False):
+        """
+        Init class
+        """
         super().__init__()
         self.name = name  # Model name or configuration file
         self.nc = nc  # Number of classes (default: 80 for COCO dataset)
@@ -20,7 +27,7 @@ class rtdetr(nn.Module):
         self.input_channels = input_channels  # Input image channels (default: 3 for RGB)
         self.predict = predict  # Whether the model is in prediction mode
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
-        self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=False).to(self.device)
+        self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device)
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -60,7 +67,6 @@ class rtdetr(nn.Module):
         Parameters:
         - x: Input model data tensor
         - batch: Dictionary to handle denoising during training from create_batch_dict function
-
         """
         y = []
         
@@ -145,7 +151,6 @@ class rtdetr(nn.Module):
         Parameters:
         - targets: Batch labels and bboxes 
         """
-
         batch = {
             "cls": [],          # List of all classes
             "bboxes": [],       # List of all bounding boxes
@@ -182,7 +187,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, scheduler, num_epochs=30, outf='runs', summary_name='test_model', use_scheduler=True, mixed_precision=False):
+    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WP=None, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -190,15 +195,17 @@ class rtdetr(nn.Module):
         - train_dataloader: DataLoader for training data
         - validation_dataloader: DataLoader for validation data
         - optimizer: Optimizer (e.g., Adam, SGD, AdamW)
-        - scheduler: Learning rate scheduler
+        - validation_metric: Validation metric ('map' or 'loss')
+        - scheduler_ROP: ReduceLROnPlateau learning rate scheduler
+        - scheduler_WP: Warm-Up learning rate scheduler
         - num_epochs: Number of training epochs
+        - outf: Output logs folder
+        - summary_name: Weights and run summary name
+        - mixed_precision: Use mixed precision to save memory while training
         """
 
-        # Disable prediction mode
-        self.predict = False
-
         # Variable to save best valid loss value
-        best_valid_loss = float('inf')
+        best_valid_metric = float('inf') if 'loss' in validation_metric.lower() else float('-inf')
 
         # Initialize TensorBoard writer
         writer = SummaryWriter(log_dir=f"{outf}/{summary_name}") 
@@ -211,6 +218,7 @@ class rtdetr(nn.Module):
 
             # Enable training mode
             self.set_trainable()
+            self.predict = False
 
             # Training Loop with tqdm progress bar
             train_loader = tqdm(train_dataloader, desc=f"Epoch {epoch+1}/{num_epochs} [Training]", leave=True)
@@ -226,10 +234,6 @@ class rtdetr(nn.Module):
                 for key, value in target_dict.items():
                     if key != "gt_groups":  # Exclude ground-truth group info
                         target_dict[key] = value.to(self.device)
-
-                # Shape debug
-                #print(images.shape)
-                #print(target_dict)
                 
                 # Clear gradients for correct computation
                 optimizer.zero_grad()
@@ -259,38 +263,71 @@ class rtdetr(nn.Module):
             avg_train_loss = total_train_loss / train_dataloader.__len__()
 
             # Run validation step
-            avg_valid_loss = self.validate(validation_dataloader)  # Calls validation function
-
-            if use_scheduler:
-                # Adjust learning rate based on validation loss
-                scheduler.step(avg_valid_loss) # If using reducelronplateau
-                #scheduler.step() # If using linear warm-up
-
+            avg_valid_metric = self.validate(validation_dataloader, validation_metric)  # Calls validation function
+       
             # Print losses for the epoch
-            print(f"Train Loss: {avg_train_loss:.4f} | Val Loss: {avg_valid_loss:.4f}")
+            print(f"Train Loss: {avg_train_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
 
-            # Print last scheduler LR
-            print("Learning rate:", scheduler.get_last_lr())
+            # Adjust learning rate based on validation loss
+            if scheduler_ROP:
+                scheduler_ROP.step(avg_valid_metric) # If using reducelronplateau
+                print("Learning rate:", scheduler_ROP.get_last_lr())
+            if scheduler_WP:
+                scheduler_WP.step() # If using linear warm-up
+                print("Learning rate:", scheduler_WP.get_last_lr())
 
             # Log metrics to TensorBoard
             writer.add_scalar("Loss/Train", avg_train_loss, epoch)
-            writer.add_scalar("Loss/Valid", avg_valid_loss, epoch)
+            writer.add_scalar("Loss/Metric", avg_valid_metric, epoch)
 
-            # Save best validation loss model
-            if avg_valid_loss < best_valid_loss:
-                print("Best model saved :)")
-                best_valid_loss = avg_valid_loss
-                save_path = f'{outf}/{summary_name}.pth'
-                torch.save({
-                    'epoch': epoch,
-                    'model_state_dict': self.state_dict(),
-                    'optimizer_state_dict': optimizer.state_dict(),
-                    'optimizer_name' : optimizer.__class__.__name__,
-                    'best_valid_loss': best_valid_loss,
-            }, save_path)
+            # Save best metric model
+            if validation_metric == 'loss':
+                # Save model with the best validation loss
+                if avg_valid_metric < best_valid_metric:
+                    print("Best model saved :)")
+                    best_valid_metric = avg_valid_metric
+                    save_path = f'{outf}/{summary_name}.pth'
+                    torch.save({
+                        'epoch': epoch,
+                        'model_state_dict': self.state_dict(),
+                        'optimizer_state_dict': optimizer.state_dict(),
+                        'optimizer_name' : optimizer.__class__.__name__,
+                        'best_valid_metric': best_valid_metric,
+                    }, save_path)
+            elif validation_metric == 'map':
+                # Save model with best MAP
+                if avg_valid_metric > best_valid_metric:
+                    print("Best model saved :)")
+                    best_valid_metric = avg_valid_metric
+                    save_path = f'{outf}/{summary_name}.pth'
+                    torch.save({
+                        'epoch': epoch,
+                        'model_state_dict': self.state_dict(),
+                        'optimizer_state_dict': optimizer.state_dict(),
+                        'optimizer_name' : optimizer.__class__.__name__,
+                        'best_valid_metric': best_valid_metric,
+                    }, save_path)
 
 
-    def validate(self, validation_dataloader):
+    def validate(self, validation_dataloader, validation_metric):
+        """
+        Runs validation loop and returns average validation metric
+
+        Parameters:
+        - validation_dataloader: DataLoader for validation data
+        - validation_metric: Validation metric ('map' or 'loss')
+
+        Returns:
+        - avg_val_metric: Average validation metric for the epoch
+        """
+        if validation_metric == 'loss':
+            avg_valid_metric = self.validate_loss(validation_dataloader)
+        elif validation_metric == 'map':
+            avg_valid_metric = self.validate_map(validation_dataloader)
+        return avg_valid_metric
+
+
+    def validate_loss(self, validation_dataloader):
         """
         Runs validation loop and returns average validation loss.
 
@@ -327,7 +364,98 @@ class rtdetr(nn.Module):
         # Compute average validation loss
         avg_val_loss = total_val_loss / validation_dataloader.__len__()
         return avg_val_loss
+    
 
+    def validate_map(self, validation_dataloader):
+        """
+        Runs validation loop and returns Mean Average Precision at 0.5 (mAP@0.5) with 0.25 threshold.
+        
+        Args:
+            validation_dataloader (DataLoader): Validation dataloader containing images and ground truth annotations.
+            
+        Returns:
+            result: Validation metrics (mAP at 0.5).
+        """
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5])
+        
+        self.set_eval()  # Set the model to evaluation mode
+        self.predict = True
+        num_samples = 0
+        
+        with torch.no_grad():  # Disable gradient computation
+            #for batch in tqdm(validation_dataloader, desc="Validating"):  # Add progress bar
+            for batch in validation_dataloader:
+                #print("Loaded data...")
+                inputs, labels = list(batch['ego'].values())[:2]
+                
+
+                # Move inputs and ground truths to the device
+                inputs = inputs.to(self.device).float()
+                gts = labels.to(self.device)
+                
+                #print("Predicting...")
+                # Forward pass
+                bboxes, scores = self(inputs)
+                
+                # Ensure scores are tensor of type float
+                scores = scores.float()
+                
+                # Filter predictions based on threshold
+                mask = scores > 0.25
+                mask = mask.squeeze(-1)  # Ensure mask is 2D: [batch, num_boxes]
+                
+                filtered_bboxes, filtered_scores = [], []
+                for i in range(bboxes.shape[0]):  # Loop over batch
+                    filtered_bboxes.append(bboxes[i][mask[i]])
+                    filtered_scores.append(scores[i][mask[i]])
+                
+                # Prepare predictions for evaluation
+                preds = [
+                    {
+                        "boxes": b,
+                        "scores": s.squeeze(-1),
+                        "labels": torch.zeros(s.shape[0], dtype=torch.int64, device=s.device)  # All predictions are class 0
+                    } for b, s in zip(filtered_bboxes, filtered_scores)
+                ]
+                
+                # Prepare ground truths for evaluation with non-zero filtering (Remove zeros that are padded in the collate function to create batches)
+                gts_processed = []
+                for g in gts:
+                    # Check tensor dimensions and handle appropriately
+                    if g.dim() == 1:
+                        # For 1D tensor, use simple indexing
+                        if len(g) >= 5:  # Make sure g has enough elements
+                            non_zero_mask = torch.sum(g[1:5].abs()) > 0
+                        else:
+                            non_zero_mask = torch.sum(g.abs()) > 0
+                    else:
+                        # For 2D tensor, use the original indexing
+                        non_zero_mask = torch.sum(g[:, 1:5].abs(), dim=1) > 0
+                    
+                    # Only keep non-zero boxes
+                    valid_boxes = g[non_zero_mask]
+                    
+                    # Create ground truth dict with valid boxes
+                    if len(valid_boxes) > 0:
+                        gts_processed.append({
+                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes (assuming column 0 is label)
+                            "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels from column 0
+                        })
+                    else:
+                        # If no valid boxes, add an empty dict with tensors on the correct device
+                        gts_processed.append({
+                            "boxes": torch.zeros((0, 4), device=self.device),
+                            "labels": torch.zeros(0, dtype=torch.int64, device=self.device)
+                        })
+                
+                # Update metrics
+                metric.update(preds, gts_processed)
+                num_samples += len(inputs)
+        
+        # Compute evaluation metrics
+        results = metric.compute()
+        return results['map_50']
+    
 
     def load(self, weight_path, show_info=True):
         """
@@ -348,8 +476,8 @@ class rtdetr(nn.Module):
             # Model number of epochs
             print("Best epoch:", checkpoint['epoch'])
 
-            # Model best validation loss
-            print("Best validation loss:", checkpoint['best_valid_loss'])
+            # Model best validation metric
+            print("Best validation metric:", checkpoint['best_valid_metric'])
 
             # Model optimizer
             print ("Optimizer:",checkpoint['optimizer_name'])
