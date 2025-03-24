@@ -133,7 +133,7 @@ class ObjectDetectionTrainer:
             optimizer=optimizer,
             validation_metric=metric,
             scheduler_ROP=scheduler_ROP,
-            scheduler_WP=scheduler_WP,
+            scheduler_WP=None,
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
