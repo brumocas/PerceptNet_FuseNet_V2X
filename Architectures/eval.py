@@ -187,8 +187,8 @@ class ObjectDetectionEvaluator:
         
         return {
             "num_samples": num_samples,
+            "mAP": results['map'],
             "mAP_0.5": results['map_50'],
-            "mAP_0.7": results['map'],
             "mAP_0.75": results['map_75']
         }
 
