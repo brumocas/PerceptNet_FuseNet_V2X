@@ -368,15 +368,15 @@ class rtdetr(nn.Module):
 
     def validate_map(self, validation_dataloader):
         """
-        Runs validation loop and returns Mean Average Precision at 0.5 (mAP@0.5) with 0.25 threshold.
+        Runs validation loop and returns Mean Average Precision (map) at avg 0.5, 0.7, 0.75 with 0.25 threshold.
         
         Args:
             validation_dataloader (DataLoader): Validation dataloader containing images and ground truth annotations.
             
         Returns:
-            result: Validation metrics (mAP at 0.5).
+            result: Validation metrics (avg mAP at 0.5, 0.7, 0.75).
         """
-        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5])
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
         
         self.set_eval()  # Set the model to evaluation mode
         self.predict = True
@@ -454,7 +454,7 @@ class rtdetr(nn.Module):
         
         # Compute evaluation metrics
         results = metric.compute()
-        return results['map_50']
+        return results['map']
     
 
     def load(self, weight_path, show_info=True):
