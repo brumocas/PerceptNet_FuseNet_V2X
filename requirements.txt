@@ -1,4 +1,4 @@
-# TODO: Add torchmetrics[detections]
+# Python version 3.12.5
 absl-py==2.1.0
 addict==2.4.0
 asttokens==3.0.0
@@ -115,3 +115,4 @@ wcwidth==0.2.13
 Werkzeug==3.0.6
 widgetsnbextension==4.0.13
 zipp==3.21.0
+torchmetrics
