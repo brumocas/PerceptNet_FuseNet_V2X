@@ -100,7 +100,9 @@ class ObjectDetectionInference:
         
 
     def inference(self, dataloader, num_inferences):
-    
+        """
+        Inference on the given dataloader
+        """
         self.model.set_eval()
         self.model.predict = True
         
