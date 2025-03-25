@@ -187,7 +187,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WP=None, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
+    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -197,7 +197,6 @@ class rtdetr(nn.Module):
         - optimizer: Optimizer (e.g., Adam, SGD, AdamW)
         - validation_metric: Validation metric ('map' or 'loss')
         - scheduler_ROP: ReduceLROnPlateau learning rate scheduler
-        - scheduler_WP: Warm-Up learning rate scheduler
         - num_epochs: Number of training epochs
         - outf: Output logs folder
         - summary_name: Weights and run summary name
@@ -272,9 +271,6 @@ class rtdetr(nn.Module):
             if scheduler_ROP:
                 scheduler_ROP.step(avg_valid_metric) # If using reducelronplateau
                 print("Learning rate:", scheduler_ROP.get_last_lr())
-            if scheduler_WP:
-                scheduler_WP.step() # If using linear warm-up
-                print("Learning rate:", scheduler_WP.get_last_lr())
 
             # Log metrics to TensorBoard
             writer.add_scalar("Loss/Train", avg_train_loss, epoch)

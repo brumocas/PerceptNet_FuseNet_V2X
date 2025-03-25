@@ -1,13 +1,13 @@
 name: gbev_early_fusion
-root_dir: "../Datasets/OPV2V/train"
-validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
+#root_dir: "../Datasets/OPV2V/train"
+#validate_dir: "../Datasets/OPV2V/validate"
+#test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # Server Dataset path
-#root_dir: "/data/v2x/OPV2V/train"
-#validate_dir: "/data/v2x/OPV2V/validate"
-#test_dir: "/data/v2x/OPV2V/test"
+root_dir: "/data/v2x/OPV2V/train"
+validate_dir: "/data/v2x/OPV2V/validate"
+test_dir: "/data/v2x/OPV2V/test"
 #test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # yaml parser to use
@@ -61,6 +61,7 @@ model:
   args:
     num_classes: 1 # Model number of classes
     num_channels: 3 # Input model number of channels
+    metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
     batch_size: 16 # Batch size
     num_workers: 16 # Dataloader number of workers

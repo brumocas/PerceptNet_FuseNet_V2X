@@ -187,8 +187,8 @@ class ObjectDetectionEvaluator:
         
         return {
             "num_samples": num_samples,
+            "mAP": results['map'],
             "mAP_0.5": results['map_50'],
-            "mAP_0.7": results['map'],
             "mAP_0.75": results['map_75']
         }
 
@@ -200,11 +200,11 @@ class ObjectDetectionEvaluator:
         test_results = None
 
         print("Evaluating Train Data:")
-        train_results = self.evaluate_dataloader(self.train_dl)
+        #train_results = self.evaluate_dataloader(self.train_dl)
         print(f"Train Results: {train_results}")
 
         print("Evaluating Validation Data:")
-        valid_results = self.evaluate_dataloader(self.valid_dl)
+        #valid_results = self.evaluate_dataloader(self.valid_dl)
         print(f"Validation Results: {valid_results}")
 
         print("Evaluating Test Data:")
