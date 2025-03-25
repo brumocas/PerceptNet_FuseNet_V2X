@@ -61,6 +61,7 @@ model:
   args:
     num_classes: 1 # Model number of classes
     num_channels: 3 # Input model number of channels
+    metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
     batch_size: 16 # Batch size
     num_workers: 16 # Dataloader number of workers

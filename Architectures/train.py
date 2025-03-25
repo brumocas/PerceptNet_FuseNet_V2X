@@ -55,6 +55,7 @@ class ObjectDetectionTrainer:
         self.threshold  = self.parsed_data['model']['args']['threshold']
         self.lr = self.parsed_data['model']['args']['lr']
         self.num_epochs = self.parsed_data['model']['args']['epochs']
+        self.metric = self.parsed_data['model']['args']['metric']
         self.summary_name = self.parsed_data['model']['args']['summary_name']
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
@@ -98,10 +99,6 @@ class ObjectDetectionTrainer:
     def train_loop(self):
         """Training loop for the given model"""
 
-        # Train metric
-        #metric = 'loss' # 'map' or 'loss'
-        metric = 'map' # 'map' or 'loss'
-
         # Optimizer
         #optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-4)
         #optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-4, momentum=0.9)
@@ -110,7 +107,7 @@ class ObjectDetectionTrainer:
         # Learning rate scheduler (ReduceLROnPlateau)
         scheduler_ROP = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
-            mode = 'max' if metric.lower() == 'map' else 'min',
+            mode = 'max' if self.metric.lower() == 'map' else 'min',
             factor=0.5,
             patience=3
         )
@@ -120,7 +117,7 @@ class ObjectDetectionTrainer:
             train_dataloader=self.train_dl,
             validation_dataloader=self.valid_dl,
             optimizer=optimizer,
-            validation_metric=metric,
+            validation_metric=self.metric,
             scheduler_ROP=scheduler_ROP,
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
