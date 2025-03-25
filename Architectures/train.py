@@ -94,15 +94,7 @@ class ObjectDetectionTrainer:
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")  
     
-
-    # Define the warm-up function
-    def warmup_fn(self, epoch, warmup_epochs=5):
-        """Returns a learning rate scale factor for warm-up"""
-        if epoch < warmup_epochs:
-            return (epoch + 1) / warmup_epochs  # Linear scale (0 → 1)
-        return 1.0  # Keep LR constant after warm-up
-        
-
+    
     def train_loop(self):
         """Training loop for the given model"""
 
@@ -123,9 +115,6 @@ class ObjectDetectionTrainer:
             patience=3
         )
         
-        # Learning rate scheduler (Warm-Up scheduler)
-        scheduler_WP =  torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=self.warmup_fn)
-
         # Train the model
         self.model.train(
             train_dataloader=self.train_dl,
@@ -133,7 +122,6 @@ class ObjectDetectionTrainer:
             optimizer=optimizer,
             validation_metric=metric,
             scheduler_ROP=scheduler_ROP,
-            scheduler_WP=None,
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
