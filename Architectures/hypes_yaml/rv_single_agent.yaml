@@ -1,13 +1,13 @@
 name: rv_single_agent
-#root_dir: "../Datasets/OPV2V/train"
-#validate_dir: "../Datasets/OPV2V/validate"
-#test_dir: "../Datasets/OPV2V/test"
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # Server Dataset path
-root_dir: "/data/v2x/OPV2V/train"
-validate_dir: "/data/v2x/OPV2V/validate"
-test_dir: "/data/v2x/OPV2V/test"
+#root_dir: "/data/v2x/OPV2V/train"
+#validate_dir: "/data/v2x/OPV2V/validate"
+#test_dir: "/data/v2x/OPV2V/test"
 #test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # yaml parser to use
@@ -18,7 +18,7 @@ yaml_parser: "load_rv_params"
 preprocess:
   # options: RVPreprocessor
   core_method: 'RVPreprocessor'
-  interpolate: False # True or False
+  interpolate: True # True or False
   shift:  &shift 1.571 # RV image shift in radians
   args:
     fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees

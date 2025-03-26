@@ -117,7 +117,7 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         # Handle augmentation with no labels
         if len(object_bbx_center_valid) !=0:
             # Project 3D Objects to 2D BEV image
-            self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
+            self.post_processor.process_labels_projection(object_bbx_center_valid, 
                                                         np.array(object_id_stack)[range_mask], 
                                                         ego_id)
         else:
@@ -258,10 +258,10 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         cv2.imwrite(os.path.join(outf, f"intensity/{name}.png"), intensity_img)
 
         # Visualize and save labels
-        range_labels = self.view_labels(rv_labels, rv_input[0])
+        #range_labels = self.view_labels(rv_labels, rv_input[0])
 
-        if isinstance(range_labels, np.ndarray):
-            cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), range_labels)
+        #if isinstance(range_labels, np.ndarray):
+        #    cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), range_labels)
 
     
     @staticmethod
