@@ -7,7 +7,7 @@ import argparse  # Added argparse for command-line argument parsing
 from torch.utils.data import DataLoader
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm  
-from models.rtdetr import rtdetr
+from models.rtdetr_model import rtdetr
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
@@ -16,6 +16,8 @@ from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from data_utils.datasets.twopvsingleagentdataset import TwoPVSingleAgentDataset
 from data_utils.datasets.gbevsingleagentdataset import GBEVSingleAgentDataset
 from data_utils.datasets.gbevearlyfusiondataset import GBEVEarlyFusionDataset
+from data_utils.datasets.fbevsingleagentdataset import FBEVSingleAgentDataset
+from data_utils.datasets.fbevearlyfusiondataset import FBEVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -93,8 +95,12 @@ class ObjectDetectionEvaluator:
             self.dataset = GBEVSingleAgentDataset
         elif self.name == "gbev_early_fusion":
             self.dataset = GBEVEarlyFusionDataset
+        elif self.name == "fbev_single_agent":
+            self.dataset = FBEVSingleAgentDataset
+        elif self.name == "fbev_early_fusion":
+            self.dataset = FBEVEarlyFusionDataset
         else:
-            raise ValueError(f"Unsupported dataset name: {self.name}")    
+            raise ValueError(f"Unsupported dataset name: {self.name}")     
     
     
     def evaluate_dataloader(self, dataloader):
