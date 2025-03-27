@@ -3,6 +3,9 @@ OpenCOOD/
 __pycache__/
 outf/
 *.pt
+*.pth
 data/
 runs/
 runs_server/
+venv_2/
+samples/
