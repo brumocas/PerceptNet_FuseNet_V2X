@@ -215,10 +215,10 @@ class FBEVEarlyFusionDataset(basedataset.BaseDataset):
     def collate_batch(self, batch):
         """
         Custom collate function for batching FBEV data and labels.
-
+        
         Parameters:
         - batch: List of dataset samples.
-
+        
         Returns:
         - output_dict: Dictionary with batched data.
         """
@@ -226,40 +226,64 @@ class FBEVEarlyFusionDataset(basedataset.BaseDataset):
         
         fbev_list = []
         label_list = []
-
+        
         for sample in batch:
             ego_data = sample['ego']
             fbev_list.append(ego_data['fbev_dict'])
             label_list.append(ego_data['label_dict'])
-
+        
         # Convert bev_list into a tensor
         fbev_batch = torch.from_numpy(np.array(fbev_list)) if isinstance(fbev_list[0], np.ndarray) else torch.stack(fbev_list)
-
+        
         # Ensure label_list elements are converted to tensors correctly
-        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
+        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):
             # Convert all labels into tensors
             label_list = [torch.tensor(np.array(lbl), dtype=torch.float32) for lbl in label_list]
-
-        # Stack labels only if they have the same shape, else pad them
+        
+        # Check if any tensors are empty and standardize their shape
+        for i, lbl in enumerate(label_list):
+            if lbl.numel() == 0:  # If tensor is empty
+                # Determine the expected dimensions (assuming all non-empty tensors have same shape)
+                expected_dim = next((l.shape[1] for l in label_list if l.numel() > 0), 5)  # Default to 5 if all are empty
+                # Replace with empty tensor of correct shape [0, expected_dim]
+                label_list[i] = torch.zeros((0, expected_dim), dtype=torch.float32)
+        
+        # Stack labels only if they have the same number of columns, else pad them
         try:
-            label_batch = torch.stack(label_list)
-        except RuntimeError:
-            # Labels have varying sizes; pad to the max size in the batch
-            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
-            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
-            for i, lbl in enumerate(label_list):
-                slices = tuple(slice(0, s) for s in lbl.shape)
-                label_batch[i][slices] = lbl  # Copy data into the padded tensor
-
+            label_batch = torch.cat(label_list, dim=0)
+            # Reshape to batch dimension
+            batch_size = len(label_list)
+            if label_batch.size(0) > 0:
+                labels_per_sample = label_batch.size(0) // batch_size
+                label_batch = label_batch.view(batch_size, labels_per_sample, -1)
+            else:
+                # Handle case where all labels are empty
+                expected_dim = next((l.shape[1] for l in label_list if l.numel() > 0), 5)
+                label_batch = torch.zeros((batch_size, 0, expected_dim), dtype=torch.float32)
+        except RuntimeError as e:
+            # If cat fails, use a more robust approach for varying numbers of labels per sample
+            max_labels = max(lbl.size(0) for lbl in label_list)
+            if max_labels == 0:  # All empty
+                expected_dim = 5  # Default dimension
+                label_batch = torch.zeros((len(label_list), 0, expected_dim), dtype=torch.float32)
+            else:
+                # Get the feature dimension from non-empty tensors
+                feature_dim = next((lbl.size(1) for lbl in label_list if lbl.size(0) > 0), 5)
+                # Create padded batch
+                label_batch = torch.zeros((len(label_list), max_labels, feature_dim), dtype=torch.float32)
+                for i, lbl in enumerate(label_list):
+                    if lbl.size(0) > 0:  # Only copy if there are actual labels
+                        label_batch[i, :lbl.size(0), :] = lbl
+        
         # Store batched data in output dictionary
         output_dict['ego'].update({'fbev_dict': fbev_batch, 'label_dict': label_batch})
-
+        
         return output_dict
 
 
     def visualize(self, idx, outf):
         """
-        Saves an image of the FBEV input and labels from a given dataset index.
+        Saves an image of the FBEV input and labels from a iven dataset index.
 
         Parameters:
         - idx: Index of the dataset sample.
