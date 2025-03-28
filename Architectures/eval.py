@@ -30,12 +30,18 @@ class ObjectDetectionEvaluator:
         self.parsed_data = load_yaml(self.yaml_file_path) 
 
         # Sets random seed for reproducibility
-        self.seed = self.parsed_data['model']['args']['seed'] 
+        self.seed = 0 # Fixed for Eval and Inference
         self.set_seed() 
+
+        # Dataset
+        print(f"Dataset:", self.parsed_data['root_dir'])
         
         # Architecture name
         self.name = self.parsed_data['name']
         print(f"Evaluating {self.name} architecture")
+
+        # Modality
+        print(f"Modality:", self.parsed_data['modality'])
 
         # Get corresponding dataset class
         self.get_dataset()
@@ -205,13 +211,13 @@ class ObjectDetectionEvaluator:
         valid_results = None
         test_results = None
 
-        print("Evaluating Train Data:")
+        #print("Evaluating Train Data:")
         #train_results = self.evaluate_dataloader(self.train_dl)
-        print(f"Train Results: {train_results}")
+        #print(f"Train Results: {train_results}")
 
-        print("Evaluating Validation Data:")
+        #print("Evaluating Validation Data:")
         #valid_results = self.evaluate_dataloader(self.valid_dl)
-        print(f"Validation Results: {valid_results}")
+        #print(f"Validation Results: {valid_results}")
 
         print("Evaluating Test Data:")
         test_results = self.evaluate_dataloader(self.test_dl)

@@ -29,13 +29,19 @@ class ObjectDetectionInference:
         self.parsed_data = load_yaml(self.yaml_file_path) 
 
         # Sets random seed for reproducibility
-        self.seed = self.parsed_data['model']['args']['seed'] 
+        self.seed = 0 # Fixed for Eval and Inference
         self.set_seed() 
+        
+        # Dataset
+        print(f"Dataset:", self.parsed_data['root_dir'])
         
         # Architecture name
         self.name = self.parsed_data['name']
         print(f"Inferencing {self.name} architecture")
 
+        # Modality
+        print(f"Modality:", self.parsed_data['modality'])
+        
         # Ensure outf exists to save inference data
         os.makedirs(f"outf/{self.name}/inference/", exist_ok=True)
 

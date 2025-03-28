@@ -33,10 +33,16 @@ class ObjectDetectionTrainer:
         # Sets random seed for reproducibility
         self.seed = self.parsed_data['model']['args']['seed'] 
         self.set_seed() 
+
+        # Dataset
+        print(f"Dataset:", self.parsed_data['root_dir'])
         
         # Architecture name
         self.name = self.parsed_data['name']
-        print(f"Training {self.name} architecture")
+        print(f"Architecture: {self.name} ")
+
+        # Modality
+        print(f"Modality:", self.parsed_data['modality'])
 
         # Get corresponding dataset class
         self.get_dataset()
@@ -128,7 +134,7 @@ class ObjectDetectionTrainer:
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            mixed_precision=False
+            mixed_precision=False # TODO: Giving nan loss sometimes
         )
 
 
@@ -138,13 +144,13 @@ def parse_args():
     parser.add_argument(
         "--config", 
         required=True, 
-        help="Path to the YAML configuration file (e.g., '../Architectures/hypes_yaml/tpv_single_agent.yaml')"
+        help="Path to the YAML configuration file (e.g., '../Architectures/hypes_yaml/bev_single_agent.yaml')"
     )
     parser.add_argument(
         "--pre_weights",
         required=False,
         default=None, 
-        help="Path to the pretrained model weights (e.g., 'Architectures/runs_server/tpv_train_cart_best.pth')"
+        help="Path to the pretrained model weights (e.g., 'Architectures/runs_server/bev_train_cart_best.pth')"
     )
     return parser.parse_args()
 
