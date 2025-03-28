@@ -128,7 +128,7 @@ class ObjectDetectionTrainer:
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            mixed_precision=True
+            mixed_precision=False
         )
 
 
