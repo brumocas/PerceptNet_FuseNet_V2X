@@ -1,14 +1,31 @@
 name: gbev_single_agent
+# OPV2V Dataset
 #root_dir: "../Datasets/OPV2V/train"
 #validate_dir: "../Datasets/OPV2V/validate"
 #test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
-# Server Dataset path
+# OPV2V Dataset Server
 root_dir: "/data/v2x/OPV2V/train"
 validate_dir: "/data/v2x/OPV2V/validate"
 test_dir: "/data/v2x/OPV2V/test"
-#test_dir: "/data/v2x/OPV2V/test_culver_city"
+test_dir: "/data/v2x/OPV2V/test_culver_city"
+
+# V2X-R Dataset
+#root_dir: "../Datasets/V2X-R/train"
+#validate_dir: "../Datasets/V2X-R/validate"
+#test_dir: "../Datasets/V2X-R/test"
+
+# V2X-R Dataset Server
+#root_dir: "data/v2x/V2X-R/train"
+#validate_dir: "data/v2x/V2X-R/validate"
+#test_dir: "data/v2x/V2X-R/test"
+
+
+# OPV2V dataset: 'lidar'
+# V2X-R dataset: 'lidar', 'radar', 'lidar_fog', 'lidar_snow'
+modality: 'lidar'
+
 
 # yaml parser to use
 yaml_parser: "load_tpv_params" # Same as tpv_load_params
@@ -44,11 +61,13 @@ data_augment:
 
   - NAME: random_world_rotation
     #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
-    WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
+    #WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
+    WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
 
   - NAME: random_world_scaling
     #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
-    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
+    #WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
+    WORLD_SCALE_RANGE: [ 0.5, 1.5 ]
 
 
 # model params-related
@@ -65,4 +84,4 @@ model:
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
     summary_name: 'gbev_single_agent_42' # Training summary name
-    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
+    saved_outf: 'runs/' # Output for the saved model 

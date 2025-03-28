@@ -7,5 +7,6 @@ outf/
 data/
 runs/
 runs_server/
-venv_2/
+.venv/
+.venv_2/
 samples/
