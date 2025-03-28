@@ -65,6 +65,8 @@ class BaseDataset(Dataset):
         self.post_processor = None
         self.data_augmentor = DataAugmentor(params['data_augment'],
                                             train)
+        # Select modality
+        self.modality = params['modality']
 
         # if the training/testing include noisy setting
         if 'wild_setting' in params:
@@ -147,7 +149,11 @@ class BaseDataset(Dataset):
                 self.scenario_database[i][cav_id] = OrderedDict()
 
                 # save all yaml files to the dictionary
-                cav_path = os.path.join(scenario_folder, cav_id)
+                # Handle OPV2V or V2X-R dataset structure
+                if 'OPV2V' in params['root_dir']:
+                    cav_path = os.path.join(scenario_folder, cav_id)
+                elif 'V2X-R' in params['root_dir']:
+                    cav_path = os.path.join(scenario_folder, cav_id, cav_id)
 
                 # use the frame number as key, the full path as the values
                 yaml_files = \
@@ -162,8 +168,20 @@ class BaseDataset(Dataset):
 
                     yaml_file = os.path.join(cav_path,
                                              timestamp + '.yaml')
+                    
+                    # To use diferent modalities in the V2X-R dataset
+                    if self.modality == 'lidar':
+                        file_extension = '.pcd'
+                    elif self.modality == 'radar':
+                        file_extension = '_radar.pcd'
+                    elif self.modality == 'lidar_fog':
+                        file_extension = '_fog_0.060.pcd'
+                    elif self.modality == 'lidar_snow':
+                        file_extension = '_snow_2.5_2.0.pcd'
+
+                    # lidar_file corresponds to the modality in use
                     lidar_file = os.path.join(cav_path,
-                                              timestamp + '.pcd')
+                                              timestamp + file_extension)
                     camera_files = self.load_camera_files(cav_path, timestamp)
 
                     self.scenario_database[i][cav_id][timestamp]['yaml'] = \
