@@ -1,15 +1,15 @@
 name: tpv_single_agent
 # OPV2V Dataset
-#root_dir: "../Datasets/OPV2V/train"
-#validate_dir: "../Datasets/OPV2V/validate"
-#test_dir: "../Datasets/OPV2V/test"
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
-root_dir: "/data/v2x/OPV2V/train"
-validate_dir: "/data/v2x/OPV2V/validate"
-test_dir: "/data/v2x/OPV2V/test"
-test_dir: "/data/v2x/OPV2V/test_culver_city"
+#root_dir: "/data/v2x/OPV2V/train"
+#validate_dir: "/data/v2x/OPV2V/validate"
+#test_dir: "/data/v2x/OPV2V/test"
+#test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
 #root_dir: "../Datasets/V2X-R/train"
@@ -67,8 +67,7 @@ data_augment:
 
   - NAME: random_world_scaling
     #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
-    #WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
-    WORLD_SCALE_RANGE: [ 0.5, 1.5 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
 
 
 # model params-related
@@ -84,5 +83,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'tpv_single_agent_42_640' # Training summary name
+    summary_name: 'tpv_single_agent_42' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
