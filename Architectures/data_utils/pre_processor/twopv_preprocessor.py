@@ -301,8 +301,8 @@ class TwoPVPreprocessor(BasePreprocessor):
 
         return {
             # Normalization params for distance 
-                "front": {"min": W1, "max": W2},
-                "side": {"min": L1, "max": L2}
+                "front": {"min": L1, "max": L2},
+                "side": {"min": W1, "max": W2}
         }
     
     

@@ -130,7 +130,7 @@ class TPVPreprocessor(BasePreprocessor):
 
     def project_points_to_front_map(self, points):
         """
-        Create a FRONT (y, z) projection given the PCD
+        Create a FRONT (y, z) projection given the PCD with split visualization for positive/negative x values
 
         Parameters:
         - points: (N, 4) array of LiDAR points (x, y, z, intensity)
@@ -144,104 +144,151 @@ class TPVPreprocessor(BasePreprocessor):
         img_row, img_col = self.image_size
         img_row_aux = self.aux_resol  # Temporary reduced row size
 
+        # We'll create a front map with twice the auxiliary height to separate pos/neg values
+        half_height = img_row_aux // 2
+        
         # Define scaling factors
         range_y = W2 - W1
         range_z = H2 - H1
         scale_y = img_col / range_y
-        scale_z = img_row_aux / range_z  # Use img_row_aux instead of img_row
+        scale_z = half_height / range_z  # Scale to half the height
 
         # Create an empty front map initialized to -inf
         front_map = np.full((img_row_aux, img_col), -np.inf)
+        front_mask = np.zeros((img_row_aux, img_col), dtype=np.uint8)
 
         # Compute front-view coordinates
         u = ((points[:, 1] - W1) * scale_y).astype(int)
         v = ((points[:, 2] - H1) * scale_z).astype(int)
 
         # Flip y-axis to align with image coordinates
-        v = img_row_aux - v  # Use img_row_aux here
+        v = half_height - v  # Scale to half the height
 
-        # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
-
-        # Apply the mask to filter points and extract intensity
-        filtered_points = points[mask]
-        u = u[mask]
-        v = v[mask]
-
-        # Extract distance values for the filtered points
-        feature = filtered_points[:, 0] 
-
-        # Set intensity values for the front map (Max intensity or distance of the point to the projection)
-        for i in range(len(u)):
-            front_map[v[i], u[i]] = max(front_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs  
-
+        # Separate positive and negative x values
+        pos_mask = points[:, 0] >= 0
+        neg_mask = ~pos_mask
+        
+        # Process positive x values (top half)
+        pos_points = points[pos_mask]
+        pos_u = u[pos_mask]
+        pos_v = v[pos_mask]
+        
+        # Process negative x values (bottom half)
+        neg_points = points[neg_mask]
+        neg_u = u[neg_mask]
+        neg_v = v[neg_mask] + half_height  # Offset to bottom half
+        
+        # Ensure valid indices for positive values
+        pos_valid = (pos_u >= 0) & (pos_u < img_col) & (pos_v >= 0) & (pos_v < half_height)
+        pos_u = pos_u[pos_valid]
+        pos_v = pos_v[pos_valid]
+        pos_feature = pos_points[pos_valid, 0]
+        
+        # Ensure valid indices for negative values
+        neg_valid = (neg_u >= 0) & (neg_u < img_col) & (neg_v >= half_height) & (neg_v < img_row_aux)
+        neg_u = neg_u[neg_valid]
+        neg_v = neg_v[neg_valid]
+        neg_feature = neg_points[neg_valid, 0]
+        
+        # Set values for positive features (top half)
+        for i in range(len(pos_u)):
+            front_map[pos_v[i], pos_u[i]] = max(front_map[pos_v[i], pos_u[i]], pos_feature[i])
+            front_mask[pos_v[i], pos_u[i]] = 1
+        
+        # Set values for negative features (bottom half)
+        for i in range(len(neg_u)):
+            front_map[neg_v[i], neg_u[i]] = -max(front_map[neg_v[i], neg_u[i]], abs(neg_feature[i]))
+            front_mask[neg_v[i], neg_u[i]] = 1
+        
         # Remove -inf values
         front_map[front_map == -np.inf] = 0
 
         # **Pad with zeros** to match `img_row`
         padding_size = img_row - img_row_aux
         self.front_map = np.pad(front_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
-
-        # Ensure `front_mask` is updated
-        self.front_mask[v, u] = 1
+        self.front_mask = np.pad(front_mask, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
 
 
     def project_points_to_side_map(self, points):
         """
-        Create a SIDE (x, z) projection given the PCD
-
+        Create a SIDE (x, z) projection given the PCD with split visualization for positive/negative y values
+        
         Parameters:
         - points: (N, 4) array of LiDAR points (x, y, z, intensity)
-
+        
         Updates:
         - self.side_map: (w, h) array with the SIDE map projection
         - self.side_mask: (w, h) array with the SIDE mask projection
         """
-
+        
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
         img_row_aux = self.aux_resol  # Temporary reduced row size
-
+        
+        # Split the image into top half (positive y) and bottom half (negative y)
+        half_height = img_row_aux // 2
+        
         # Define scaling factors
         range_x = L2 - L1
         range_z = H2 - H1
         scale_x = img_col / range_x
-        scale_z = img_row_aux / range_z  # Use img_row_aux instead of img_row
-
-        # Create an empty side map initialized to -inf
+        scale_x = 1.2 * scale_x
+        scale_z = half_height / range_z  # Scale to half the height
+        
+        # Create an empty side map initialized to -inf and empty mask
         side_map = np.full((img_row_aux, img_col), -np.inf)
-
+        side_mask = np.zeros((img_row_aux, img_col), dtype=np.uint8)
+        
         # Compute side-view coordinates
         u = ((points[:, 0] - L1) * scale_x).astype(int)
         v = ((points[:, 2] - H1) * scale_z).astype(int)
-
+        
         # Flip y-axis to align with image coordinates
-        v = img_row_aux - v  # Use img_row_aux here
-
-        # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
-
-        # Apply the mask to filter points and extract intensity
-        filtered_points = points[mask]
-        u = u[mask]
-        v = v[mask]
-
-        # Extract distance values for the filtered points
-        feature = filtered_points[:, 1]  
-
-        # Set intensity values for the side map (Max intensity or distance of the point)
-        for i in range(len(u)):
-            side_map[v[i], u[i]] = max(side_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs  
-
+        v = half_height - v  # Scale to half the height
+        
+        # Separate positive and negative y values
+        pos_mask = points[:, 1] >= 0
+        neg_mask = ~pos_mask
+        
+        # Process positive y values (top half)
+        pos_points = points[pos_mask]
+        pos_u = u[pos_mask]
+        pos_v = v[pos_mask]
+        
+        # Process negative y values (bottom half)
+        neg_points = points[neg_mask]
+        neg_u = u[neg_mask]
+        neg_v = v[neg_mask] + half_height  # Offset to bottom half
+        
+        # Ensure valid indices for positive values
+        pos_valid = (pos_u >= 0) & (pos_u < img_col) & (pos_v >= 0) & (pos_v < half_height)
+        pos_u = pos_u[pos_valid]
+        pos_v = pos_v[pos_valid]
+        pos_feature = pos_points[pos_valid, 1]
+        
+        # Ensure valid indices for negative values
+        neg_valid = (neg_u >= 0) & (neg_u < img_col) & (neg_v >= half_height) & (neg_v < img_row_aux)
+        neg_u = neg_u[neg_valid]
+        neg_v = neg_v[neg_valid]
+        neg_feature = neg_points[neg_valid, 1]
+        
+        # Set values for positive features (top half)
+        for i in range(len(pos_u)):
+            side_map[pos_v[i], pos_u[i]] = max(side_map[pos_v[i], pos_u[i]], pos_feature[i])
+            side_mask[pos_v[i], pos_u[i]] = 1
+        
+        # Set values for negative features (bottom half)
+        for i in range(len(neg_u)):
+            side_map[neg_v[i], neg_u[i]] = -max(side_map[neg_v[i], neg_u[i]], abs(neg_feature[i]))
+            side_mask[neg_v[i], neg_u[i]] = 1
+        
         # Remove -inf values
         side_map[side_map == -np.inf] = 0
-
+        
         # **Pad with zeros** to match `img_row`
         padding_size = img_row - img_row_aux
         self.side_map = np.pad(side_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
-
-        # Ensure `side_mask` is updated
-        self.side_mask[v, u] = 1
+        self.side_mask = np.pad(side_mask, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
 
 
     def view_map(self, map='bev', outf='outf/', name=None):
@@ -374,8 +421,8 @@ class TPVPreprocessor(BasePreprocessor):
         return {
             # Normalization params for distance
                 "bev": {"min": H1, "max": H2}, 
-                "front": {"min": W1, "max": W2},
-                "side": {"min": L1, "max": L2}
+                "front": {"min": L1, "max": L2},
+                "side": {"min": W1, "max": W2}
         }
     
     
