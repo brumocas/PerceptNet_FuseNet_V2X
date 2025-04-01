@@ -187,7 +187,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
+    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WU=None, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -272,6 +272,11 @@ class rtdetr(nn.Module):
                 scheduler_ROP.step(avg_valid_metric) # If using reducelronplateau
                 print("Learning rate:", scheduler_ROP.get_last_lr())
 
+            # Adjust learning rate based on the warm up
+            if scheduler_WU:
+                scheduler_WU.step() # If using warm up
+                print("Learning rate:", scheduler_WU.get_last_lr())
+
             # Log metrics to TensorBoard
             writer.add_scalar("Loss/Train", avg_train_loss, epoch)
             writer.add_scalar("Loss/Metric", avg_valid_metric, epoch)
@@ -304,7 +309,7 @@ class rtdetr(nn.Module):
                         'best_valid_metric': best_valid_metric,
                     }, save_path)
 
-
+    
     def validate(self, validation_dataloader, validation_metric):
         """
         Runs validation loop and returns average validation metric
@@ -372,8 +377,9 @@ class rtdetr(nn.Module):
         Returns:
             result: Validation metrics (avg mAP at 0.5, 0.7, 0.75).
         """
-        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
-        
+        #metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5])
+
         self.set_eval()  # Set the model to evaluation mode
         self.predict = True
         num_samples = 0
@@ -480,4 +486,5 @@ class rtdetr(nn.Module):
 
             # Model number of parameters
             total_params = sum(v.numel() for k, v in checkpoint['model_state_dict'].items())
-            print("Total parameters:", total_params)
+            # Model number of parameters in Millions
+            print("Total parameters (M):", total_params/1e6)
