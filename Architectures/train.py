@@ -44,6 +44,10 @@ class ObjectDetectionTrainer:
         # Modality
         print(f"Modality:", self.parsed_data['modality'])
 
+        # Summary Name
+        self.summary_name = self.parsed_data['model']['args']['summary_name']
+        print(F"Summary:", self.summary_name)
+
         # Get corresponding dataset class
         self.get_dataset()
 
@@ -64,7 +68,6 @@ class ObjectDetectionTrainer:
         self.lr = self.parsed_data['model']['args']['lr']
         self.num_epochs = self.parsed_data['model']['args']['epochs']
         self.metric = self.parsed_data['model']['args']['metric']
-        self.summary_name = self.parsed_data['model']['args']['summary_name']
         self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
 
         # Load pre weights if desired
@@ -121,8 +124,18 @@ class ObjectDetectionTrainer:
             optimizer,
             mode = 'max' if self.metric.lower() == 'map' else 'min',
             factor=0.5,
-            patience=3
+            patience=3,
+            min_lr=1e-6
         )
+
+        warm_up_epochs = 3
+        scheduler_WU = torch.optim.lr_scheduler.LinearLR(
+        optimizer,
+        start_factor=0.1,  # Start base lr
+        end_factor=1.0,    # End at the full base lr
+        total_iters=warm_up_epochs  # Number Warmup epochs
+)
+
         
         # Train the model
         self.model.train(
@@ -131,6 +144,8 @@ class ObjectDetectionTrainer:
             optimizer=optimizer,
             validation_metric=self.metric,
             scheduler_ROP=scheduler_ROP,
+            scheduler_WU=scheduler_WU,
+            warm_up_epochs = warm_up_epochs,
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
