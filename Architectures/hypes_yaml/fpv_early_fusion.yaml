@@ -1,4 +1,4 @@
-name: 2pv_single_agent
+name: fpv_early_fusion
 # OPV2V Dataset
 #root_dir: "../Datasets/OPV2V/train"
 #validate_dir: "../Datasets/OPV2V/validate"
@@ -9,7 +9,7 @@ name: 2pv_single_agent
 root_dir: "/data/v2x/OPV2V/train"
 validate_dir: "/data/v2x/OPV2V/validate"
 test_dir: "/data/v2x/OPV2V/test"
-test_dir: "/data/v2x/OPV2V/test_culver_city"
+#test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
 #root_dir: "../Datasets/V2X-R/train"
@@ -27,19 +27,22 @@ test_dir: "/data/v2x/OPV2V/test_culver_city"
 modality: 'lidar'
 
 # yaml parser to use
-yaml_parser: "load_tpv_params" # Same as tpv load params
+yaml_parser: "load_tpv_params" # Same as tpv_load_params
+
+# Only consider CAVs within a certain distance to Ego
+max_distance_to_ego: 70 # Default is 70m in OPV2V
 
 
 # preprocess-related
 preprocess:
-  # options: TwoPVPreprocessor
-  core_method: 'TwoPVPreprocessor'
+  # options: FPVPreprocessor
+  core_method: 'FPVPreprocessor'
   args:
     width: &width 640 # Width of the inputs
     height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  aux_resolution: 640 # Aux resol used for the channels discretization
+  aux_resolution: 320 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -61,13 +64,11 @@ data_augment:
 
   - NAME: random_world_rotation
     #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
-    #WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
     WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
 
   - NAME: random_world_scaling
-    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
     #WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
-    WORLD_SCALE_RANGE: [ 0.5, 1.5 ]
 
 
 # model params-related
@@ -75,7 +76,7 @@ model:
   name: 'RT-DETR'
   args:
     num_classes: 1 # Model number of classes
-    num_channels: 2 # Input model number of channels
+    num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
     batch_size: 16 # Batch size
@@ -83,5 +84,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: '2pv_single_agent_42_640' # Training summary name
-    saved_outf: 'runs/' # Output for the saved model (train/inference and eval)
+    summary_name: 'fpv_single_agent_42' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model

@@ -35,46 +35,42 @@ class FPVPreprocessor(BasePreprocessor):
         - pcd_points: (N, 4) array of LiDAR points (x, y, z, intensity)
         
         Updates:
-        - self.input: (N, 6) array of FPV projections maps (bev_map, front_map, side_map, top_cylindrical_map, front_cylindrical_map)
-        - self.input_mask: (N, 6) array of FPV projections masks (bev_mask, front_mask, side_mask, top_cylindrical_mask, front_cylindrical_mask)
+        - self.input: (N, 6) array of FPV projections maps (height_mean_map, height_std_map, front_positive_map, front_negative_map, side_positive_map, side_negative_map)
+        - self.input_mask: (N, 6) array of FPV projections masks (height_mean_map, height_std_map, front_positive_map, front_negative_map, side_positive_map, side_negative_map)
         """
 
         # Reset variables
         self.input = None
         self.input_mask = None
-        self.bev_mask = np.zeros((self.image_size[0], self.image_size[1]))
-        self.bev_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.front_mask = np.zeros((self.image_size[0], self.image_size[1]))
-        self.front_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.side_mask = np.zeros((self.image_size[0], self.image_size[1]))
-        self.side_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.top_cylindrical_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.top_cylindrical_mask = np.zeros((self.image_size[0], self.image_size[1]))
-        self.front_cylindrical_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.front_cylindrical_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.height_max_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.height_std_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.front_positive_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.front_negative_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.side_positive_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.side_negative_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.height_max_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.height_std_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.front_positive_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.front_negative_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.side_positive_mask = np.zeros((self.image_size[0], self.image_size[1]))
+        self.side_negative_mask = np.zeros((self.image_size[0], self.image_size[1]))
+
 
         # Remove the lidar points of the ego vehicle itself.
         pcd_points = mask_ego_points(pcd_points)
         
-        # Project bev view
+        # Project bev view (height and std)
         self.project_points_to_bev_map(pcd_points)
         
-        # Project front view
+        # Project front view (positive and negative)
         self.project_points_to_front_map(pcd_points)
 
-        # Project side view
+        # Project side view (positive and negative)
         self.project_points_to_side_map(pcd_points)
 
-        # Project pcd to cylindrical
-        pcd_points_cylindrical = self.xyz_to_cylindrical(pcd_points)
-
-        # Get cylindrical views
-        self.project_points_to_front_cylindrical_map(pcd_points_cylindrical)
-        self.project_points_to_top_cylindrical_map(pcd_points_cylindrical)
-
         # Create an input to store the TPV projected data
-        self.input = np.array([self.bev_map, self.front_map, self.side_map, self.top_cylindrical_map, self.front_cylindrical_map])
-        self.input_mask = np.array([self.bev_mask, self.front_mask, self.side_mask, self.top_cylindrical_mask, self.front_cylindrical_mask])
+        self.input = np.array([self.height_max_map, self.height_std_map, self.front_positive_map, self.front_negative_map, self.side_positive_map, self.side_negative_map])
+        self.input_mask = np.array([self.height_max_mask, self.height_std_mask, self.front_positive_mask, self.front_negative_mask, self.side_positive_mask, self.side_negative_mask])
 
         # Normalize input data
         self.normalize()
@@ -85,377 +81,312 @@ class FPVPreprocessor(BasePreprocessor):
         }
     
 
-    def xyz_to_cylindrical(self, points):
-        """
-        Cartesian to cylindrical coordinates
-        
-        Parameters:
-        - pcd_points: (N, 4) array of LiDAR points in cartesian coordiantes (x, y, z, intensity)
-        
-        Returns:
-        - cylindrical: (N, 3) array of LiDAR points in cylindrical coordiantes (r, theta, z)
-        """
-        # Ensure input is a numpy array
-        points = np.asarray(points)
-        
-        # Extract x, y, z components
-        x = points[:, 0]
-        y = points[:, 1]
-        z = points[:, 2]
-        
-        # Calculate r (radial distance from z-axis)
-        r = np.sqrt(x**2 + y**2)
-        
-        # Calculate theta (azimuthal angle in radians)
-        # Using arctan2 to get the angle in the correct quadrant [-π, π]
-        theta = np.arctan2(y, x)
-        
-        # Combine into cylindrical coordinates [r, theta, z]
-        cylindrical = np.column_stack((r, theta, z))
-        
-        return cylindrical
-
-
     def project_points_to_bev_map(self, points):
         """
-        Create a BEV (x, y) projection given the PCD
-
+        Create a BEV projection given the PCD using only the height feature
+        with three different statistical measures
+        
         Parameters:
         - points: (N, 4) array of LiDAR points (x, y, z, intensity)
-
+        
         Updates:
-        - self.bev_map: (w, h) array with the BEV map projection
-        - self.bev_mask: (w, h) array with the BEV mask projection
+        - self.height_max_map: (w, h) array with the BEV map projection using height max as feature
+        - self.height_std_map: (w, h) array with the BEV map projection using height std as feature
+        - self.height_max_mask: (w, h) array with the BEV map projection using height max as feature
+        - self.height_std_mask: (w, h) array with the BEV map projection using height std as feature
+        
+        Returns:
+        - height_max_mask: (w, h) array with the BEV map projection mask for height max
+        - height_std_mask: (w, h) array with the BEV map projection mask for height std
         """
-
+        
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
-
+        
         # Define scaling factors
         range_x = L2 - L1
         range_y = W2 - W1
         scale_x = img_col / range_x
         scale_y = img_row / range_y
-
-        # Create an empty BEV map initialized to -inf
-        bev_map = np.full((img_row, img_col), -np.inf)
-
+        
+        # Create an empty BEV map initialized to -inf for max calculations
+        height_max_map = np.full((img_row, img_col), -np.inf)
+        
+        # For mean and std calculations, we need to collect all height points per cell
+        height_values = {}
+        
         # Compute BEV coordinates
         u = ((points[:, 0] - L1) * scale_x).astype(int)
         v = ((points[:, 1] - W1) * scale_y).astype(int)
-
+        
         # Flip y-axis to align with image coordinates
         v = img_row - v
-
+        
         # Ensure valid indices (within the map)
         mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
-
+        
         # Apply the mask to filter points and extract feature values
         filtered_points = points[mask]  # Filter points using the mask
         u = u[mask]
         v = v[mask]
-
-        # Calculate Euclidean distance from the LIDAR origin (L1, W1, H1) if distance is desired
-        feature = filtered_points[:, 2]
-
-        # Set feature values for the BEV map (Max intensity or distance of the point to the projection)
+        
+        height_feature = filtered_points[:, 2]
+        
+        # Initialize mask for occupied cells
+        self.mask = np.zeros((img_row, img_col), dtype=np.uint8)
+        
+        # For each point, update max height and collect height values for mean and std
         for i in range(len(u)):
-            bev_map[v[i], u[i]] = max(bev_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs
-
-        # Remove -inf values
-        bev_map[bev_map == -np.inf] = 0
-
-        # Update values
-        self.bev_mask[v, u] = 1
-        self.bev_map = bev_map
+            # Cell coordinates
+            cell = (v[i], u[i])
+            
+            # Update max height map
+            height_max_map[cell] = max(height_max_map[cell], height_feature[i])
+            
+            # Collect all height values per cell and std calculations
+            if cell not in height_values:
+                height_values[cell] = []
+            height_values[cell].append(height_feature[i])
+            
+            # Mark cell as occupied
+            self.height_max_mask[cell] = 1
+            self.height_std_mask[cell] = 1
+        
+        # Initialize std maps with zeros
+        height_std_map = np.zeros((img_row, img_col))
+        
+        # Compute std for each cell
+        for cell, values in height_values.items():
+            # Only compute std if we have more than one point
+            if len(values) > 1:
+                height_std_map[cell] = np.std(values)
+            else:
+                # For single-point cells, std is undefined, so we use 0
+                height_std_map[cell] = 0
+        
+        # Remove -inf values in max height map
+        height_max_map[height_max_map == -np.inf] = 0
+        
+        
+        # Update class attributes
+        self.height_max_map = height_max_map
+        self.height_std_map = height_std_map
 
 
     def project_points_to_front_map(self, points):
         """
-        Create a FRONT (y, z) projection given the PCD
-
+        Create a FRONT (y, z) projection given the PCD 
+        
         Parameters:
         - points: (N, 4) array of LiDAR points (x, y, z, intensity)
-
+        
         Updates:
-        - self.front_map: (w, h) array with the FRONT map projection
-        - self.front_mask: (w, h) array with the FRONT mask projection
+        - self.front_positive_map: (w, h) array with the FRONT map projection where x > 0
+        - self.front_positive_mask: (w, h) array with the FRONT mask projection where x > 0
+        - self.front_negative_map: (w, h) array with the FRONT map projection where x < 0
+        - self.front_negative_mask: (w, h) array with the FRONT mask projection where x < 0
         """
-
+        
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
         img_row_aux = self.aux_resol  # Temporary reduced row size
 
+        # Cut the PCD to maintain aspect ratio
+        W1 = -10
+        W2 = 10
+        mask_range = [L1, W1, H1, L2, W2, H2]
+        points = mask_points_by_range(points, mask_range)
+        
         # Define scaling factors
         range_y = W2 - W1
         range_z = H2 - H1
         scale_y = img_col / range_y
         scale_z = img_row_aux / range_z  # Use img_row_aux instead of img_row
-
-        # Create an empty front map initialized to -inf
-        front_map = np.full((img_row_aux, img_col), -np.inf)
-
-        # Compute front-view coordinates
-        u = ((points[:, 1] - W1) * scale_y).astype(int)
-        v = ((points[:, 2] - H1) * scale_z).astype(int)
-
-        # Flip y-axis to align with image coordinates
-        v = img_row_aux - v  # Use img_row_aux here
-
-        # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
-
-        # Apply the mask to filter points and extract intensity
-        filtered_points = points[mask]
-        u = u[mask]
-        v = v[mask]
-
-        feature = filtered_points[:, 0]  # Extract distance values for the filtered points
-
-        # Set intensity values for the front map (Max intensity or distance of the point to the projection)
-        for i in range(len(u)):
-            front_map[v[i], u[i]] = max(front_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs  
-
-        # Remove -inf values
-        front_map[front_map == -np.inf] = 0
-
-        # **Pad with zeros** to match `img_row`
+        
+        # Create empty front maps initialized for min/max operations
+        front_positive_map = np.full((img_row_aux, img_col), np.inf)  # For positive x, we want minimum (closest to origin)
+        front_negative_map = np.full((img_row_aux, img_col), -np.inf)  # For negative x, we want maximum (closest to origin)
+        
+        # Create empty masks for positive and negative x
+        front_positive_mask = np.zeros((img_row_aux, img_col), dtype=np.uint8)
+        front_negative_mask = np.zeros((img_row_aux, img_col), dtype=np.uint8)
+        
+        # Split points based on x value
+        positive_x_points = points[points[:, 0] > 0]
+        negative_x_points = points[points[:, 0] < 0]
+        
+        # Process positive x points
+        if len(positive_x_points) > 0:
+            # Compute front-view coordinates
+            u_pos = ((positive_x_points[:, 1] - W1) * scale_y).astype(int)
+            v_pos = ((positive_x_points[:, 2] - H1) * scale_z).astype(int)
+            
+            # Flip y-axis to align with image coordinates
+            v_pos = img_row_aux - v_pos
+            
+            # Ensure valid indices (within the map)
+            mask_pos = (u_pos >= 0) & (u_pos < img_col) & (v_pos >= 0) & (v_pos < img_row_aux)
+            
+            # Apply the mask to filter points
+            filtered_pos_points = positive_x_points[mask_pos]
+            u_pos = u_pos[mask_pos]
+            v_pos = v_pos[mask_pos]
+            
+            feature_pos = filtered_pos_points[:, 0]  # Extract x values for the filtered points
+            
+            # Set values for the positive front map (min values = closest to origin)
+            for i in range(len(u_pos)):
+                if feature_pos[i] < front_positive_map[v_pos[i], u_pos[i]]:
+                    front_positive_map[v_pos[i], u_pos[i]] = feature_pos[i]
+                    front_positive_mask[v_pos[i], u_pos[i]] = 1
+        
+        # Process negative x points
+        if len(negative_x_points) > 0:
+            # Compute front-view coordinates
+            u_neg = ((negative_x_points[:, 1] - W1) * scale_y).astype(int)
+            v_neg = ((negative_x_points[:, 2] - H1) * scale_z).astype(int)
+            
+            # Flip y-axis to align with image coordinates
+            v_neg = img_row_aux - v_neg
+            
+            # Ensure valid indices (within the map)
+            mask_neg = (u_neg >= 0) & (u_neg < img_col) & (v_neg >= 0) & (v_neg < img_row_aux)
+            
+            # Apply the mask to filter points
+            filtered_neg_points = negative_x_points[mask_neg]
+            u_neg = u_neg[mask_neg]
+            v_neg = v_neg[mask_neg]
+            
+            feature_neg = filtered_neg_points[:, 0]  # Extract x values for the filtered points
+            
+            # Set values for the negative front map (max values = closest to origin)
+            for i in range(len(u_neg)):
+                if feature_neg[i] > front_negative_map[v_neg[i], u_neg[i]]:
+                    front_negative_map[v_neg[i], u_neg[i]] = -feature_neg[i]
+                    front_negative_mask[v_neg[i], u_neg[i]] = 1
+        
+        # Remove inf values
+        front_positive_map[front_positive_map == np.inf] = 0
+        front_negative_map[front_negative_map == -np.inf] = 0
+        
+        # Center padding - calculate padding before and after
         padding_size = img_row - img_row_aux
-        self.front_map = np.pad(front_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
-
-        # Ensure `front_mask` is updated
-        self.front_mask[v, u] = 1
+        padding_before = padding_size // 2
+        padding_after = padding_size - padding_before
+        
+        # Apply center padding
+        self.front_positive_map = np.pad(front_positive_map, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
+        self.front_negative_map = np.pad(front_negative_map, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
+        self.front_positive_mask = np.pad(front_positive_mask, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
+        self.front_negative_mask = np.pad(front_negative_mask, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
 
 
     def project_points_to_side_map(self, points):
         """
-        Create a SIDE (x, z) projection given the PCD
-
+        Create a SIDE (x, z) projection given the PCD 
+        
         Parameters:
         - points: (N, 4) array of LiDAR points (x, y, z, intensity)
-
+        
         Updates:
-        - self.side_map: (w, h) array with the SIDE map projection
-        - self.side_mask: (w, h) array with the SIDE mask projection
+        - self.side_positive_map: (w, h) array with the SIDE map projection where y > 0
+        - self.side_positive_mask: (w, h) array with the SIDE mask projection where y > 0
+        - self.side_negative_map: (w, h) array with the SIDE map projection where y < 0
+        - self.side_negative_mask: (w, h) array with the SIDE mask projection where y < 0
         """
-
+        
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
         img_row_aux = self.aux_resol  # Temporary reduced row size
+        
+        # Cut the PCD to maintain aspect ratio
+        L1 = -15
+        L2 = 15
+        mask_range = [L1, W1, H1, L2, W2, H2]
+        points = mask_points_by_range(points, mask_range)
 
         # Define scaling factors
         range_x = L2 - L1
         range_z = H2 - H1
         scale_x = img_col / range_x
         scale_z = img_row_aux / range_z  # Use img_row_aux instead of img_row
-
-        # Create an empty side map initialized to -inf
-        side_map = np.full((img_row_aux, img_col), -np.inf)
-
-        # Compute side-view coordinates
-        u = ((points[:, 0] - L1) * scale_x).astype(int)
-        v = ((points[:, 2] - H1) * scale_z).astype(int)
-
-        # Flip y-axis to align with image coordinates
-        v = img_row_aux - v  # Use img_row_aux here
-
-        # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
-
-        # Apply the mask to filter points and extract intensity
-        filtered_points = points[mask]
-        u = u[mask]
-        v = v[mask]
-
-        feature = filtered_points[:, 1]  # Extract distance values for the filtered points
-
-        # Set intensity values for the side map (Max intensity or distance of the point)
-        for i in range(len(u)):
-            side_map[v[i], u[i]] = max(side_map[v[i], u[i]], feature[i])  # Use max feature if overlap occurs  
-
-        # Remove -inf values
-        side_map[side_map == -np.inf] = 0
-
-        # **Pad with zeros** to match `img_row`
+        
+        # Create empty side maps initialized for min/max operations
+        side_positive_map = np.full((img_row_aux, img_col), np.inf)  # For positive y, we want minimum (closest to origin)
+        side_negative_map = np.full((img_row_aux, img_col), -np.inf)  # For negative y, we want maximum (closest to origin)
+        
+        # Create empty masks for positive and negative y
+        side_positive_mask = np.zeros((img_row_aux, img_col), dtype=np.uint8)
+        side_negative_mask = np.zeros((img_row_aux, img_col), dtype=np.uint8)
+        
+        # Split points based on y value
+        positive_y_points = points[points[:, 1] > 0]
+        negative_y_points = points[points[:, 1] < 0]
+        
+        # Process positive y points
+        if len(positive_y_points) > 0:
+            # Compute side-view coordinates
+            u_pos = ((positive_y_points[:, 0] - L1) * scale_x).astype(int)
+            v_pos = ((positive_y_points[:, 2] - H1) * scale_z).astype(int)
+            
+            # Flip y-axis to align with image coordinates
+            v_pos = img_row_aux - v_pos
+            
+            # Ensure valid indices (within the map)
+            mask_pos = (u_pos >= 0) & (u_pos < img_col) & (v_pos >= 0) & (v_pos < img_row_aux)
+            
+            # Apply the mask to filter points
+            filtered_pos_points = positive_y_points[mask_pos]
+            u_pos = u_pos[mask_pos]
+            v_pos = v_pos[mask_pos]
+            
+            feature_pos = filtered_pos_points[:, 1]  # Extract y values for the filtered points
+            
+            # Set values for the positive side map (min values = closest to origin)
+            for i in range(len(u_pos)):
+                if feature_pos[i] < side_positive_map[v_pos[i], u_pos[i]]:
+                    side_positive_map[v_pos[i], u_pos[i]] = feature_pos[i]
+                    side_positive_mask[v_pos[i], u_pos[i]] = 1
+        
+        # Process negative y points
+        if len(negative_y_points) > 0:
+            # Compute side-view coordinates
+            u_neg = ((negative_y_points[:, 0] - L1) * scale_x).astype(int)
+            v_neg = ((negative_y_points[:, 2] - H1) * scale_z).astype(int)
+            
+            # Flip y-axis to align with image coordinates
+            v_neg = img_row_aux - v_neg
+            
+            # Ensure valid indices (within the map)
+            mask_neg = (u_neg >= 0) & (u_neg < img_col) & (v_neg >= 0) & (v_neg < img_row_aux)
+            
+            # Apply the mask to filter points
+            filtered_neg_points = negative_y_points[mask_neg]
+            u_neg = u_neg[mask_neg]
+            v_neg = v_neg[mask_neg]
+            
+            feature_neg = filtered_neg_points[:, 1]  # Extract y values for the filtered points
+            
+            # Set values for the negative side map (max values = closest to origin)
+            for i in range(len(u_neg)):
+                if feature_neg[i] > side_negative_map[v_neg[i], u_neg[i]]:
+                    side_negative_map[v_neg[i], u_neg[i]] = -feature_neg[i]
+                    side_negative_mask[v_neg[i], u_neg[i]] = 1
+        
+        # Remove inf values
+        side_positive_map[side_positive_map == np.inf] = 0
+        side_negative_map[side_negative_map == -np.inf] = 0
+        
+        # Center padding - calculate padding before and after
         padding_size = img_row - img_row_aux
-        self.side_map = np.pad(side_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
-
-        # Ensure `side_mask` is updated
-        self.side_mask[v, u] = 1
-
-
-    def project_points_to_front_cylindrical_map(self, pcd_points, angle_shift=0.0):
-        """
-        Create a FRONT (theta, z) cylindrical projection given the PCD with angle shift
+        padding_before = padding_size // 2
+        padding_after = padding_size - padding_before
         
-        Parameters:
-        - pcd_points: (N, 3) array of cylindrical points (r, theta, z)
-        - angle_shift: angle in radians to shift the projection (default: 0.0)
-        
-        Updates:
-        - self.front_cylindrical_map: (w, h) array with the FRONT cylindrical map projection
-        - self.front_cylindrical_mask: (w, h) array with the FRONT cylindrical mask projection
-        """
-        L1, W1, H1, L2, W2, H2 = self.lidar_range
-        
-        img_row, img_col = self.image_size
-        img_row_aux = self.aux_resol  # Temporary reduced row size
-        
-        # Create an empty front map initialized to -inf
-        front_map = np.full((img_row_aux, img_col), -np.inf)
-        front_mask = np.zeros((img_row_aux, img_col), dtype=bool)
-        
-        # Apply angle shift to theta values
-        shifted_points = pcd_points.copy()
-        shifted_points[:, 1] = (shifted_points[:, 1] + angle_shift) % (2 * np.pi)
-        
-        # Remap the shifted angles from [0, 2π] to [-π, π] for consistent processing
-        mask_remap = shifted_points[:, 1] > np.pi
-        shifted_points[mask_remap, 1] -= 2 * np.pi
-        
-        # Define range parameters for cylindrical coordinates
-        theta_min, theta_max = -np.pi, np.pi  # Full 360° view
-        z_min, z_max = H1, H2  # Height range
-        
-        # Define scaling factors
-        theta_range = theta_max - theta_min
-        z_range = z_max - z_min
-        scale_theta = img_col / theta_range
-        scale_z = img_row_aux / z_range
-        
-        # Compute front-view coordinates in cylindrical space
-        # theta is mapped to columns (u)
-        # z is mapped to rows (v)
-        u = ((shifted_points[:, 1] - theta_min) * scale_theta).astype(int)
-        v = ((shifted_points[:, 2] - z_min) * scale_z).astype(int)
-        
-        # Flip z-axis to align with image coordinates (origin at top-left)
-        v = img_row_aux - v - 1
-        
-        # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row_aux)
-        
-        # Apply the mask to filter points and extract relevant features
-        filtered_points = pcd_points[mask]  # Use original r values from pcd_points
-        r = filtered_points[:, 0]  # Radial distance
-        u = u[mask]
-        v = v[mask]
-        
-        # Use radial distance as the feature
-        feature = r
-        
-        # Set feature values for the front cylindrical map
-        # For overlapping points, keep the closest one (minimum radial distance)
-        for i in range(len(u)):
-            if not front_mask[v[i], u[i]] or feature[i] < front_map[v[i], u[i]]:
-                front_map[v[i], u[i]] = feature[i]
-                front_mask[v[i], u[i]] = True
-        
-        # Remove -inf values
-        front_map[front_map == -np.inf] = 0
-        
-        # Pad with zeros to match img_row if needed
-        if img_row_aux != img_row:
-            padding_size = img_row - img_row_aux
-            padded_front_map = np.pad(front_map, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
-            padded_front_mask = np.pad(front_mask, ((0, padding_size), (0, 0)), mode='constant', constant_values=0)
-        else:
-            padded_front_map = front_map
-            padded_front_mask = front_mask
-        
-        # Update class attributes
-        self.front_cylindrical_map = padded_front_map
-        self.front_cylindrical_mask = np.zeros((img_row, img_col), dtype=bool)
-        
-        # Copy valid points to the mask
-        for i in range(len(u)):
-            if v[i] < img_row_aux and u[i] < img_col:
-                self.front_cylindrical_mask[v[i], u[i]] = True
-                
-        return self.front_cylindrical_map, self.front_cylindrical_mask
-    
-
-    def project_points_to_top_cylindrical_map(self, pcd_points, angle_shift=0.0):
-        """
-        Create TOP (theta, r) a cylindrical  view projection (r-theta plane)
-        
-        Parameters:
-        - pcd_points: (N, 3) array of cylindrical points (r, theta, z)
-        - angle_shift: angle in radians to shift the projection (default: 0.0)
-        
-        Updates:
-        - self.top_cylindrical_map: (w, h) array with the TOP cylindrical map projection
-        - self.top_cylindrical_mask: (w, h) array with the TOP cylindrical mask projection
-        
-        Returns:
-        - Tuple of (top_cylindrical_map, top_cylindrical_mask)
-        """
-        img_row, img_col = self.image_size
-        
-        # Create empty map and mask
-        top_map = np.full((img_row, img_col), -np.inf)
-        top_mask = np.zeros((img_row, img_col), dtype=bool)
-        
-        # Apply angle shift to theta values if needed
-        shifted_points = pcd_points.copy()
-        shifted_points[:, 1] = (shifted_points[:, 1] + angle_shift) % (2 * np.pi)
-        
-        # Remap the shifted angles from [0, 2π] to [-π, π] for consistent processing
-        mask_remap = shifted_points[:, 1] > np.pi
-        shifted_points[mask_remap, 1] -= 2 * np.pi
-        
-        # Define coordinate system for the top view
-        # We'll use polar coordinates where:
-        # - Radius (r) will map to the vertical axis (v) - from center to edge
-        # - Theta (θ) will map to the horizontal axis (u) - around the circle
-        
-        # Get max radius for scaling
-        # TODO: Given by the Lidar max range
-        max_radius = 120
-        
-        # Define range parameters
-        theta_min, theta_max = -np.pi, np.pi  # Full 360° view
-        r_min, r_max = 0, max_radius  # Radius range
-        
-        # Define scaling factors
-        theta_range = theta_max - theta_min
-        r_range = r_max - r_min
-        scale_theta = img_col / theta_range
-        scale_r = img_row / r_range
-        
-        # Compute top-view coordinates
-        # theta is mapped to columns (u)
-        # r is mapped to rows (v)
-        u = ((shifted_points[:, 1] - theta_min) * scale_theta).astype(int)
-        v = ((shifted_points[:, 0] - r_min) * scale_r).astype(int)
-        
-        # Flip r-axis so that 0 is at the center and max is at the edge
-        v = img_row - v - 1
-        
-        # Ensure valid indices (within the map)
-        mask = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
-        
-        # Apply the mask to filter points and extract relevant features
-        filtered_points = pcd_points[mask]
-        z = filtered_points[:, 2]  # Height (z) will be our feature
-        u = u[mask]
-        v = v[mask]
-        
-        # Set feature values for the top cylindrical map
-        # Use height as the feature value
-        for i in range(len(u)):
-            # Keep the highest point for overlapping pixels
-            # (or you could use other strategies like closest to ground or average)
-            if not top_mask[v[i], u[i]] or z[i] > top_map[v[i], u[i]]:
-                top_map[v[i], u[i]] = z[i]
-                top_mask[v[i], u[i]] = True
-        
-        # Remove -inf values
-        top_map[top_map == -np.inf] = 0
-        
-        # Store as class attributes
-        self.top_cylindrical_map = top_map
-        self.top_cylindrical_mask = top_mask
+        # Apply center padding
+        self.side_positive_map = np.pad(side_positive_map, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
+        self.side_negative_map = np.pad(side_negative_map, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
+        self.side_positive_mask = np.pad(side_positive_mask, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
+        self.side_negative_mask = np.pad(side_negative_mask, ((padding_before, padding_after), (0, 0)), mode='constant', constant_values=0)
 
 
     def view_map(self, map='bev', outf='outf/', name=None):
@@ -463,7 +394,7 @@ class FPVPreprocessor(BasePreprocessor):
         Save FPV map perspectives
         
         Parameters:
-        - map: (str) Desired map to visualize  ('bev', 'front', 'front_c', 'top_c' or 'side').
+        - map: (str) Desired map to visualize ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive').
         - outf: (str) Output folder
         - name: (str) Image save name
         """
@@ -471,65 +402,77 @@ class FPVPreprocessor(BasePreprocessor):
         # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
 
-        if map == 'bev':
+        if map == 'height_max':
             # Copy map
-            bev_map = np.copy(self.input[0])
+            height_max_map = np.copy(self.input[0])
 
             # Scale from 0 to 255
-            bev_map_normalized = (bev_map * 255).astype(np.uint8)
+            height_max_map_normalized = (height_max_map * 255).astype(np.uint8)
 
             # Apply gradient and save
-            bev_gradient_map = self.apply_gradient_map(bev_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/bev_map.png'
-            cv2.imwrite(filename, bev_gradient_map)
+            height_max_gradient_map = self.apply_gradient_map(height_max_map_normalized)
+            filename = f'{outf}/{name}.png' if name else f'{outf}/height_max.png'
+            cv2.imwrite(filename, height_max_gradient_map)
 
-        elif map == 'front':
+        elif map == 'height_std':
             # Copy map
-            front_map = np.copy(self.input[1])
+            height_std_map = np.copy(self.input[1])
+
+            # Scale from 0 to 255
+            height_std_map_normalized = (height_std_map * 255).astype(np.uint8)
+
+            # Apply gradient and save
+            height_std_gradient_map = self.apply_gradient_map(height_std_map_normalized)
+            filename = f'{outf}/{name}.png' if name else f'{outf}/height_std.png'
+            cv2.imwrite(filename, height_std_gradient_map)
+
+        elif map == 'front_positive':
+            # Copy map
+            front_positive_map = np.copy(self.input[2])
             
             # Scale from 0 to 255
-            front_map_normalized = (front_map * 255).astype(np.uint8)
+            front_positive_map_normalized = (front_positive_map * 255).astype(np.uint8)
 
             # Apply gradient and save
-            front_gradient_map = self.apply_gradient_map(front_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/front_map.png'
-            cv2.imwrite(filename, front_gradient_map)
+            front_positive_gradient_map = self.apply_gradient_map(front_positive_map_normalized)
+            filename = f'{outf}/{name}.png' if name else f'{outf}/front_positive_map.png'
+            cv2.imwrite(filename, front_positive_gradient_map)
 
-        elif map == 'side':
+        elif map == 'front_negative':
             # Copy map
-            side_map = np.copy(self.input[2])
+            front_negative_map = np.copy(self.input[3])
             
             # Scale from 0 to 255
-            side_map_normalized = (side_map * 255).astype(np.uint8)
-            
-            # Apply gradient and save
-            side_gradient_map = self.apply_gradient_map(side_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/side_map.png'
-            cv2.imwrite(filename, side_gradient_map)
+            front_negative_map_normalized = (front_negative_map * 255).astype(np.uint8)
 
-        elif map == 'front_c':
+            # Apply gradient and save
+            front_negative_gradient_map = self.apply_gradient_map(front_negative_map_normalized)
+            filename = f'{outf}/{name}.png' if name else f'{outf}/front_negative_map.png'
+            cv2.imwrite(filename, front_negative_gradient_map)
+
+        elif map == 'side_positive':
             # Copy map
-            front_cylindrical_map = np.copy(self.input[4])
+            side_positive_map = np.copy(self.input[4])
             
             # Scale from 0 to 255
-            front_cylindrical_map_normalized = (front_cylindrical_map * 255).astype(np.uint8)
-            
-            # Apply gradient and save
-            front_cylindrical_gradient_map = self.apply_gradient_map(front_cylindrical_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/front_cylindrical_map.png'
-            cv2.imwrite(filename, front_cylindrical_gradient_map)
+            side_positive_map_normalized = (side_positive_map * 255).astype(np.uint8)
 
-        elif map == 'top_c':
+            # Apply gradient and save
+            side_positive_gradient_map = self.apply_gradient_map(side_positive_map_normalized)
+            filename = f'{outf}/{name}.png' if name else f'{outf}/side_positive_map.png'
+            cv2.imwrite(filename, side_positive_gradient_map) 
+
+        elif map == 'side_negative':
             # Copy map
-            top_cylindrical_map = np.copy(self.input[3])
+            side_negative_map = np.copy(self.input[5])
             
             # Scale from 0 to 255
-            top_cylindrical_map_normalized = (top_cylindrical_map * 255).astype(np.uint8)
-            
+            side_negative_map_normalized = (side_negative_map * 255).astype(np.uint8)
+
             # Apply gradient and save
-            top_cylindrical_gradient_map = self.apply_gradient_map(top_cylindrical_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/top_cylindrical_map.png'
-            cv2.imwrite(filename, top_cylindrical_gradient_map)
+            side_negative_gradient_map = self.apply_gradient_map(side_negative_map_normalized)
+            filename = f'{outf}/{name}.png' if name else f'{outf}/side_negative_map.png'
+            cv2.imwrite(filename, side_negative_gradient_map)        
 
 
     def view_mask(self, map='bev', outf='outf/'):   
@@ -540,28 +483,31 @@ class FPVPreprocessor(BasePreprocessor):
         - 1 values → Blue
 
         Parameters:
-        map : (str) Desired map to visualize ('bev', 'front', 'front_c', 'top_c' or 'side')
+        map : (str) Desired map to visualize ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive')
         outf : (str) Output folder where the images will be saved
         """
 
         # Select the correct map
-        if map == 'bev':
-            mask = np.copy(self.bev_mask)
-            filename = f'{outf}bev_mask.png'
-        elif map == 'front':
-            mask = np.copy(self.front_mask)
-            filename = f'{outf}front_mask.png'
-        elif map == 'side':
-            mask = np.copy(self.side_mask)
-            filename = f'{outf}side_mask.png'
-        elif map == 'front_c':
-            mask = np.copy(self.front_cylindrical_mask)
-            filename = f'{outf}front_cylindrical_mask.png'
-        elif map == 'top_c':
-            mask = np.copy(self.top_cylindrical_mask)
-            filename = f'{outf}top_cylindrical_mask.png'
+        if map == 'height_max':
+            mask = np.copy(self.height_max_mask)
+            filename = f'{outf}height_max.png'
+        elif map == 'height_std':
+            mask = np.copy(self.height_std_mask)
+            filename = f'{outf}height_std.png'
+        elif map == 'front_positive':
+            mask = np.copy(self.front_positive_mask)
+            filename = f'{outf}front_positive.png'
+        elif map == 'front_negative':
+            mask = np.copy(self.front_negative_mask)
+            filename = f'{outf}front_negative.png'
+        elif map == 'side_positive':
+            mask = np.copy(self.side_positive_mask)
+            filename = f'{outf}side_positive.png'
+        elif map == 'side_negative':
+            mask = np.copy(self.side_negative_mask)
+            filename = f'{outf}side_negative.png'
         else:
-            raise ValueError("Invalid map type. Choose from 'bev', 'front', 'front_c' or 'side'.")
+            raise ValueError("Invalid map type. Choose from ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive').")
 
         # Convert mask to 3-channel BGR image
         mask_image = np.ones((*mask.shape, 3), dtype=np.uint8) * 255  # Initialize white background
@@ -594,7 +540,10 @@ class FPVPreprocessor(BasePreprocessor):
             max_val = self.normalization_params[alias]["max"]  # Scalar max
 
             # Compute normalized data using min-max scaling
-            normalized_data = np.clip((data - min_val) / (max_val - min_val + 1e-8), 0, 1)
+            if alias == 'height_std':
+                normalized_data = np.clip((data) / (max_val - min_val + 1e-8), 0, 1)
+            else:
+                normalized_data = np.clip((data - min_val) / (max_val - min_val + 1e-8), 0, 1)
             
             # Ensure that self.input_mask[i] exists and is of the same shape as data.
             try:
@@ -617,11 +566,12 @@ class FPVPreprocessor(BasePreprocessor):
 
         return {
                 # Normalization params for distance
-                "bev": {"min": H1, "max": H2}, 
-                "front": {"min": W1, "max": W2},
-                "side": {"min": L1, "max": L2},
-                "height": {"min": H1, "max": H2}, 
-                "range": {"min": 0.0, "max": 120}
+                "height_max": {"min": H1, "max": H2}, 
+                "height_std": {"min": 0.0, "max": (H2 - H1)/2},
+                "front_positive": {"min": 0.0, "max": L2},
+                "front_negative": {"min": 0.0, "max": -L1}, 
+                "side_positive": {"min": 0.0, "max": W2},
+                "side_negative": {"min": 0.0, "max": -W1}
         }
     
 
@@ -629,7 +579,7 @@ class FPVPreprocessor(BasePreprocessor):
     def alias(itr):
         """
         Assigns alias names based on index
-        
+
         """
-        alias_map = {0:'bev', 1:'front', 2:'side', 3:'height', 4:'range'}
+        alias_map = {0:'height_max', 1:'height_std', 2:'front_positive', 3:'front_negative', 4:'side_positive', 5:'side_negative'}
         return alias_map.get(itr, f"feature_{itr}")  # Default to feature_X if unknown

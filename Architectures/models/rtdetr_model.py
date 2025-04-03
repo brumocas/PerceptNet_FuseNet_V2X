@@ -187,7 +187,7 @@ class rtdetr(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
+    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WU=None, warm_up_epochs = 5, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
         """
         RT-DETR training loop with validation loss and tqdm progress bar.
 
@@ -197,6 +197,8 @@ class rtdetr(nn.Module):
         - optimizer: Optimizer (e.g., Adam, SGD, AdamW)
         - validation_metric: Validation metric ('map' or 'loss')
         - scheduler_ROP: ReduceLROnPlateau learning rate scheduler
+        - scheduler_WU: Warm Up learning rate scheduler
+        - warm_up_epochs: Number of warm up epochs
         - num_epochs: Number of training epochs
         - outf: Output logs folder
         - summary_name: Weights and run summary name
@@ -269,8 +271,15 @@ class rtdetr(nn.Module):
 
             # Adjust learning rate based on validation loss
             if scheduler_ROP:
-                scheduler_ROP.step(avg_valid_metric) # If using reducelronplateau
-                print("Learning rate:", scheduler_ROP.get_last_lr())
+                if warm_up_epochs < epoch:
+                    scheduler_ROP.step(avg_valid_metric) # If using reducelronplateau
+                    print("ROP learning rate:", scheduler_ROP.get_last_lr())
+
+            # Adjust learning rate based on the warm up
+            if scheduler_WU:
+                if warm_up_epochs >= epoch:
+                    scheduler_WU.step() # If using warm up
+                    print("WU learning rate:", scheduler_WU.get_last_lr())
 
             # Log metrics to TensorBoard
             writer.add_scalar("Loss/Train", avg_train_loss, epoch)
@@ -284,7 +293,7 @@ class rtdetr(nn.Module):
                     best_valid_metric = avg_valid_metric
                     save_path = f'{outf}/{summary_name}.pth'
                     torch.save({
-                        'epoch': epoch,
+                        'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
                         'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
@@ -297,7 +306,7 @@ class rtdetr(nn.Module):
                     best_valid_metric = avg_valid_metric
                     save_path = f'{outf}/{summary_name}.pth'
                     torch.save({
-                        'epoch': epoch,
+                        'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
                         'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
@@ -372,8 +381,9 @@ class rtdetr(nn.Module):
         Returns:
             result: Validation metrics (avg mAP at 0.5, 0.7, 0.75).
         """
-        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
-        
+        #metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5])
+
         self.set_eval()  # Set the model to evaluation mode
         self.predict = True
         num_samples = 0
@@ -452,7 +462,7 @@ class rtdetr(nn.Module):
         results = metric.compute()
         return results['map']
     
-
+    
     def load(self, weight_path, show_info=True):
         """
         RT-DETR saved model loading
@@ -480,4 +490,5 @@ class rtdetr(nn.Module):
 
             # Model number of parameters
             total_params = sum(v.numel() for k, v in checkpoint['model_state_dict'].items())
-            print("Total parameters:", total_params)
+            # Model number of parameters in Millions
+            print("Total parameters (M):", total_params/1e6, "\n")
