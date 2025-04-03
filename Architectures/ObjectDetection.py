@@ -9,7 +9,7 @@ from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
 from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
 from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
-from data_utils.datasets.twopvsingleagentdataset import TwoPVSingleAgentDataset
+from data_utils.datasets.fpvearlyfusiondataset import FPVEarlyFusionDataset
 from data_utils.datasets.gbevsingleagentdataset import GBEVSingleAgentDataset
 from data_utils.datasets.gbevearlyfusiondataset import GBEVEarlyFusionDataset
 from data_utils.datasets.fbevsingleagentdataset import FBEVSingleAgentDataset
@@ -111,8 +111,8 @@ class ObjectDetectionClass(object):
             self.dataset = TPVEarlyFusionDataset
         elif self.name == "fpv_single_agent":
             self.dataset = FPVSingleAgentDataset
-        elif self.name == "2pv_single_agent":
-            self.dataset = TwoPVSingleAgentDataset
+        elif self.name == "fpv_early_fusion":
+            self.dataset = FPVEarlyFusionDataset
         elif self.name == "gbev_single_agent":
             self.dataset = GBEVSingleAgentDataset
         elif self.name == "gbev_early_fusion":
