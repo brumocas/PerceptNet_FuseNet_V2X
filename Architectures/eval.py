@@ -15,7 +15,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
     def __init__(self, yaml_file_path, weights_path=None):
         super(ObjectDetectionEvaluator, self).__init__(yaml_file_path, weights_path=weights_path)  # Call parent's __init__ method
         # Override evaluation seed for stability
-        self.set_seed = 0 
+        self.seed = 0 
         self.set_seed()
     
     def evaluate_dataloader(self, dataloader):

@@ -293,7 +293,7 @@ class rtdetr(nn.Module):
                     best_valid_metric = avg_valid_metric
                     save_path = f'{outf}/{summary_name}.pth'
                     torch.save({
-                        'epoch': epoch,
+                        'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
                         'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
@@ -306,7 +306,7 @@ class rtdetr(nn.Module):
                     best_valid_metric = avg_valid_metric
                     save_path = f'{outf}/{summary_name}.pth'
                     torch.save({
-                        'epoch': epoch,
+                        'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
                         'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
