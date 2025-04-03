@@ -571,6 +571,8 @@ class BaseDataset(Dataset):
         
         # Apply the gradient using OpenCV's COLORMAP_JET
         # The 'JET' colormap ranges from blue (low values) to red (high values)
-        gradient_map = cv2.applyColorMap(map_normalized, cv2.COLORMAP_JET)
+        #color_map = cv2.COLORMAP_VIRIDIS
+        color_map = cv2.COLORMAP_JET
+        gradient_map = cv2.applyColorMap(map_normalized, color_map)
 
         return gradient_map

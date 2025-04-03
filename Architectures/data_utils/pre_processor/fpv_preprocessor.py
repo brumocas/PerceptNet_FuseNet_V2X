@@ -192,8 +192,8 @@ class FPVPreprocessor(BasePreprocessor):
         img_row_aux = self.aux_resol  # Temporary reduced row size
 
         # Cut the PCD to maintain aspect ratio
-        W1 = -10
-        W2 = 10
+        W1 = -15
+        W2 = 15
         mask_range = [L1, W1, H1, L2, W2, H2]
         points = mask_points_by_range(points, mask_range)
         
@@ -300,8 +300,8 @@ class FPVPreprocessor(BasePreprocessor):
         img_row_aux = self.aux_resol  # Temporary reduced row size
         
         # Cut the PCD to maintain aspect ratio
-        L1 = -15
-        L2 = 15
+        L1 = -20
+        L2 = 20
         mask_range = [L1, W1, H1, L2, W2, H2]
         points = mask_points_by_range(points, mask_range)
 
