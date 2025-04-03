@@ -9,7 +9,7 @@ name: rv_single_agent
 root_dir: "/data/v2x/OPV2V/train"
 validate_dir: "/data/v2x/OPV2V/validate"
 test_dir: "/data/v2x/OPV2V/test"
-test_dir: "/data/v2x/OPV2V/test_culver_city"
+#test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
 #root_dir: "../Datasets/V2X-R/train"
@@ -70,13 +70,11 @@ data_augment:
 
   - NAME: random_world_rotation
     #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
-    #WORLD_ROT_ANGLE: [ -1.57, 1.57] # Angle in radians
     WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
 
   - NAME: random_world_scaling
-    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
     #WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
-    WORLD_SCALE_RANGE: [ 0.5, 1.5 ]
 
 
 # model params-related
