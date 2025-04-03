@@ -28,7 +28,7 @@ from data_utils.augmentor.data_augmentor import DataAugmentor
 
 class FPVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under FPV projections (bev, front, side, top_cylindrical, front_cylindrical)
+    Dataset for Single Agent perception under FPV projections ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive')
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
@@ -91,6 +91,7 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
     
         # data augmentation
         if self.train:
+            i = 0
             while True:
                 projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
                     self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
@@ -106,7 +107,8 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
                                                             self.params['preprocess']['cav_lidar_range'],
                                                             self.params['postprocess']['order'],
                                                             return_mask=True)
-                if (len(object_bbx_center_valid) !=0):
+                i += 1
+                if (len(object_bbx_center_valid) !=0) or (i > 100):
                     break
         else:
             projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
@@ -264,20 +266,17 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
         # Visualize and save labels
         self.view_labels(fpv_labels, fpv_input[0], outf=os.path.join(outf, "label/"), name=name)
 
-        # View Bev map and save
-        self.pre_processor.view_map('bev', outf=os.path.join(outf, "bev/"), name=name)
+        # View hEight map and save
+        self.pre_processor.view_map('height_max', outf=os.path.join(outf, "height_max/"), name=name)
+        self.pre_processor.view_map('height_std', outf=os.path.join(outf, "height_std/"), name=name)
 
         # View front map and save
-        self.pre_processor.view_map('front', outf=os.path.join(outf, "front/"), name=name)
+        self.pre_processor.view_map('front_positive', outf=os.path.join(outf, "front_positive/"), name=name)
+        self.pre_processor.view_map('front_negative', outf=os.path.join(outf, "front_negative/"), name=name)
 
         # View side map and save
-        self.pre_processor.view_map('side', outf=os.path.join(outf, "side/"), name=name)
-
-        # View top cylindrical map and save
-        self.pre_processor.view_map('top_c', outf=os.path.join(outf, "top_c/"), name=name)
-
-        # View front cylindrical map and save
-        self.pre_processor.view_map('front_c', outf=os.path.join(outf, "front_c/"), name=name)
+        self.pre_processor.view_map('side_positive', outf=os.path.join(outf, "side_positive/"), name=name)
+        self.pre_processor.view_map('side_negative', outf=os.path.join(outf, "side_negative/"), name=name)
 
 
     def view_labels(self, bev_labels, bev_map=None, outf="outf", name=None):
