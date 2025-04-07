@@ -76,7 +76,7 @@ model:
   name: 'RT-DETR' # 'RT-DETR' or 'YoloV12'
   #name: 'YoloV12'
   args:
-    extract_features: False
+    extract_features: True
     num_classes: 1 # Model number of classes
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
