@@ -36,7 +36,7 @@ preprocess:
   core_method: 'FPVPreprocessor'
   args:
     width: &width 800 # Width of the inputs
-    height: &height 512 # Height of the inputs 
+    height: &height 800 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
   aux_resolution: 320 # Aux resol used for the channels discretization
@@ -64,19 +64,21 @@ data_augment:
     WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
 
   - NAME: random_world_scaling
-    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
-    #WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
 
 
 # model params-related
 model:
-  name: 'RT-DETR'
+  name: 'RT-DETR' # 'RT-DETR' or 'YoloV12'
+  #name: 'YoloV12'
   args:
+    extract_features: True
     num_classes: 1 # Model number of classes
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
-    batch_size: 16 # Batch size
+    batch_size: 12 # Batch size
     num_workers: 16 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs

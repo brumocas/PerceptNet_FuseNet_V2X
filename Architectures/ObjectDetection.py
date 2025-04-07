@@ -4,6 +4,7 @@ import numpy as np
 
 from torch.utils.data import DataLoader
 from models.rtdetr_model import rtdetr
+from models.yolov12_model import yolo
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
 from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
@@ -57,6 +58,9 @@ class ObjectDetectionClass(object):
         # Summary Name
         self.summary_name = self.parsed_data['model']['args']['summary_name']
         print(F"Summary:", self.summary_name, "\n")
+
+        # Extracting Features
+        self.extract_features = self.parsed_data['model']['args']['extract_features']
 
         # Load datasets
         self.train = self.dataset(params=self.parsed_data, train=True)
@@ -124,8 +128,14 @@ class ObjectDetectionClass(object):
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")
     
-
+    
     def get_model(self):
         """Set model based on model name."""
         if self.model_name == 'RT-DETR':
-            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels).to(self.device)
+            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, extract_features=self.extract_features).to(self.device)
+        elif self.model_name == 'YoloV12':
+            width = self.parsed_data['preprocess']['args']['width']
+            height = self.parsed_data['preprocess']['args']['height']
+            if width != height:
+                print("YoloV12 only works for square inputs")
+            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, input_resolution=width, extract_features=self.extract_features).to(self.device)

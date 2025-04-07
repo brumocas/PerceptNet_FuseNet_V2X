@@ -7,15 +7,14 @@ from ultralytics.models.utils.loss import RTDETRDetectionLoss
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
+from models.extractor import FeatureExtractor
 
-import torch
-import torch.nn as nn
 
 class rtdetr(nn.Module):
     """
     RT-DETR model class for model training and model loading
     """
-    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, predict=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, predict=False, extract_features=False):
         """
         Init class
         """
@@ -27,7 +26,8 @@ class rtdetr(nn.Module):
         self.input_channels = input_channels  # Input image channels (default: 3 for RGB)
         self.predict = predict  # Whether the model is in prediction mode
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
-        self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device)
+        self.extract_features = extract_features # Whether to extract features or not
+        self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -35,6 +35,10 @@ class rtdetr(nn.Module):
             "rtdetr-resnet50.yaml", "rtdetr-resnet101.yaml"
         ], "Select a valid pretrained model or configuration file."
         
+        # Load the feature extractor
+        if self.extract_features:
+            self.feature_extractor = FeatureExtractor(in_channels=4)
+
         # Load the original RT-DETR model (can be either a .pt model or a .yaml config)
         self.original_model = RTDETR(self.name)
 
@@ -68,6 +72,17 @@ class rtdetr(nn.Module):
         - x: Input model data tensor
         - batch: Dictionary to handle denoising during training from create_batch_dict function
         """
+
+        # Extract features
+        if self.extract_features:
+            # Split the batch (first two channels from the rest)
+            x_bev = x[:, :2, :, :]              # First 2 channels: (N, 2, H, W)
+            x_fpv = x[:, 2:, :, :]              # Remaining channels: (N, C-2, H, W)
+
+            x_fpv = self.feature_extractor(x_fpv)  # Extract features from FPV channels
+
+            x = torch.cat((x_bev, x_fpv), dim=1)   # Concatenate along channel dim: (N, 2 + x_fpv_channels, H, W)
+
         y = []
         
         # Forward pass through RT-DETR Backbone
@@ -295,7 +310,6 @@ class rtdetr(nn.Module):
                     torch.save({
                         'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
-                        'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
                         'best_valid_metric': best_valid_metric,
                     }, save_path)
@@ -308,7 +322,6 @@ class rtdetr(nn.Module):
                     torch.save({
                         'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
-                        'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
                         'best_valid_metric': best_valid_metric,
                     }, save_path)
