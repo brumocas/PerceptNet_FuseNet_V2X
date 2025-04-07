@@ -310,7 +310,6 @@ class rtdetr(nn.Module):
                     torch.save({
                         'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
-                        'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
                         'best_valid_metric': best_valid_metric,
                     }, save_path)
@@ -323,7 +322,6 @@ class rtdetr(nn.Module):
                     torch.save({
                         'epoch': epoch+1,
                         'model_state_dict': self.state_dict(),
-                        'optimizer_state_dict': optimizer.state_dict(),
                         'optimizer_name' : optimizer.__class__.__name__,
                         'best_valid_metric': best_valid_metric,
                     }, save_path)
