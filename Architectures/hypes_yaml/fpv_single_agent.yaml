@@ -1,14 +1,14 @@
 name: fpv_single_agent
 # OPV2V Dataset
-#root_dir: "../Datasets/OPV2V/train"
-#validate_dir: "../Datasets/OPV2V/validate"
-#test_dir: "../Datasets/OPV2V/test"
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
-root_dir: "/data/v2x/OPV2V/train"
-validate_dir: "/data/v2x/OPV2V/validate"
-test_dir: "/data/v2x/OPV2V/test"
+#root_dir: "/data/v2x/OPV2V/train"
+#validate_dir: "/data/v2x/OPV2V/validate"
+#test_dir: "/data/v2x/OPV2V/test"
 #test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
@@ -83,5 +83,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_42' # Training summary name
+    summary_name: 'fpv_single_agent_rt-detr_42' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
