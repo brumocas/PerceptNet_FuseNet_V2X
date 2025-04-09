@@ -1,14 +1,14 @@
 name: fpv_early_fusion
 # OPV2V Dataset
-root_dir: "../Datasets/OPV2V/train"
-validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
+#root_dir: "../Datasets/OPV2V/train"
+#validate_dir: "../Datasets/OPV2V/validate"
+#test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
-#root_dir: "/data/v2x/OPV2V/train"
-#validate_dir: "/data/v2x/OPV2V/validate"
-#test_dir: "/data/v2x/OPV2V/test"
+root_dir: "/data/v2x/OPV2V/train"
+validate_dir: "/data/v2x/OPV2V/validate"
+test_dir: "/data/v2x/OPV2V/test"
 #test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
@@ -42,7 +42,7 @@ preprocess:
     height: &height 800 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  aux_resolution: 0 # Aux resol used for the channels discretization
+  aux_resolution: 320 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -73,18 +73,19 @@ data_augment:
 
 # model params-related
 model:
-  name: 'RT-DETR' # 'RT-DETR' or 'YoloV12'
-  #name: 'YoloV12'
+  #name: 'RT-DETR' # 'RT-DETR', 'YoloV12' or 'YoloV11'
+  name: 'YoloV12'
+  #name: 'YoloV11'
   args:
     extract_features: True
     num_classes: 1 # Model number of classes
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
-    batch_size: 12 # Batch size
+    batch_size: 10 # Batch size
     num_workers: 16 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_early_fusion_rt-detr_42' # Training summary name
+    summary_name: 'fpv_early_fusion_yolov12_42' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
