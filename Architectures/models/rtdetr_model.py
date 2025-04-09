@@ -280,7 +280,7 @@ class rtdetr(nn.Module):
 
             # Run validation step
             avg_valid_metric = self.validate(validation_dataloader, validation_metric)  # Calls validation function
-       
+
             # Print losses for the epoch
             print(f"Train Loss: {avg_train_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
 
@@ -412,9 +412,8 @@ class rtdetr(nn.Module):
                 inputs = inputs.to(self.device).float()
                 gts = labels.to(self.device)
                 
-                #print("Predicting...")
                 # Forward pass
-                bboxes, scores = self(inputs)
+                bboxes, scores = self.forward(inputs)
                 
                 # Ensure scores are tensor of type float
                 scores = scores.float()
@@ -437,7 +436,7 @@ class rtdetr(nn.Module):
                     } for b, s in zip(filtered_bboxes, filtered_scores)
                 ]
                 
-                # Prepare ground truths for evaluation with non-zero filtering (Remove zeros that are padded in the collate function to create batches)
+                # Prepare ground truths for evaluation with non-zero filtering
                 gts_processed = []
                 for g in gts:
                     # Check tensor dimensions and handle appropriately
@@ -457,8 +456,8 @@ class rtdetr(nn.Module):
                     # Create ground truth dict with valid boxes
                     if len(valid_boxes) > 0:
                         gts_processed.append({
-                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes (assuming column 0 is label)
-                            "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels from column 0
+                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes
+                            "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels
                         })
                     else:
                         # If no valid boxes, add an empty dict with tensors on the correct device
@@ -466,7 +465,10 @@ class rtdetr(nn.Module):
                             "boxes": torch.zeros((0, 4), device=self.device),
                             "labels": torch.zeros(0, dtype=torch.int64, device=self.device)
                         })
-                
+
+                # Make sure preds and gts_processed have the same length
+                assert len(preds) == len(gts_processed), f"Mismatch between predictions ({len(preds)}) and ground truths ({len(gts_processed)})"
+
                 # Update metrics
                 metric.update(preds, gts_processed)
                 num_samples += len(inputs)
