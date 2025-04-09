@@ -11,7 +11,7 @@ from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 from models.extractor import FeatureExtractor
-
+from types import SimpleNamespace
 
 class yolo(nn.Module):
     """
@@ -27,7 +27,7 @@ class yolo(nn.Module):
         self.nc = nc
         self.max_det = max_det
         self.reg_max = 16 # for each bounding box regression the model will predict a probability distribution over N possible values for each coordinate, default: 16
-        self.no = self.nc + self.reg_max * 4
+        self.no = self.nc + self.reg_max * 4 # Number of outputs
         self.input_resolution = input_resolution
         self.predict = predict
         self.conf_thres = conf_thres
@@ -41,14 +41,11 @@ class yolo(nn.Module):
                              "yolo12n.yaml", "yolo12s.yaml", "yolo12m.yaml", "yolo12l.yaml", "yolo12x.yaml"], "Select a valid pretrained model or configuration file."
 
         self.original_model = YOLO(self.name) # load the model - pretrained *.pt models as well as configuration *.yaml files can be passed
-        # self.original_model.info()
-
+        
         # Load the feature extractor
         if self.extract_features:
-            self.feature_extractor = FeatureExtractor(in_channels=4)
+            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
 
-        # V8 detection loss
-        self.loss_criteria = v8DetectionLoss(self.original_model.model, tal_topk=20)
 
         # adapt model to the number of input channels
         self.original_model.model.model[0].conv = nn.Conv2d(in_channels=self.nic,
@@ -57,7 +54,7 @@ class yolo(nn.Module):
                                                             stride=self.original_model.model.model[0].conv.stride, 
                                                             padding=self.original_model.model.model[0].conv.padding, 
                                                             bias=self.original_model.model.model[0].conv.bias)
-
+        
         # adapt model to the number of classes in the dataset
         self.original_model.model.model[-1].nc = self.nc
         self.original_model.model.model[-1].max_det = self.max_det
@@ -82,6 +79,11 @@ class yolo(nn.Module):
             b[-1].bias.data[: self.original_model.model.model[-1].nc] = math.log(5 / self.original_model.model.model[-1].nc / (self.input_resolution / s) ** 2) # default math.log(5 / self.original_model.model.model[-1].nc / (640 / s) ** 2)
         initialize_weights(self.original_model.model.model[-1])
 
+        # V8 detection loss
+        self.original_model.model.args = SimpleNamespace(box=7.5, cls=0.5, dfl=1.5)
+        self.original_model = self.original_model.to(self.device)
+        self.loss_criteria = v8DetectionLoss(self.original_model.model, tal_topk=20)
+        
 
     def forward(self, x, embed=None):
         """
@@ -115,11 +117,58 @@ class yolo(nn.Module):
         x = self.original_model.model.model[-1](embed_single) # x[0]: (x1, y1, x2, y2, conf, class)
 
         if self.predict:
-            # post-process
+            """
+            # TODO: Celso code changed ... (Only using first batch)
+            # post-process - x is a list of tensors, one per image in batch
             x = non_max_suppression(x[0], conf_thres=self.conf_thres, iou_thres=self.iou_thres)
             bboxes, scores = x[0].split([4, x[0].size(-1) - 4], dim=-1)
-            return bboxes, scores
+            scores_processed = scores[:, 0]
+            return bboxes.unsqueeze(0), scores_processed.unsqueeze(1).unsqueeze(0)
+            """
+            # post-process - x is a list of tensors, one per image in batch
+            x = non_max_suppression(x, conf_thres=self.conf_thres, iou_thres=self.iou_thres)
+                    
+            batch_size = len(x)
+            max_detections = max([det.shape[0] for det in x]) if any(det.shape[0] > 0 for det in x) else 1
+                    
+            # Initialize tensors to hold all detections with padding
+            bboxes = torch.zeros((batch_size, max_detections, 4), device=self.device)
+            scores = torch.zeros((batch_size, max_detections, 1), device=self.device)
+                    
+            # Fill tensors with detections
+            for i in range(batch_size):
+                if len(x[i]) > 0:
+                    # Get number of detections for this image
+                    num_dets = x[i].shape[0]
+                            
+                    # Split each detection into bboxes and scores
+                    bboxes_i, scores_i = x[i].split([4, x[i].size(-1) - 4], dim=-1)
+                    scores_processed_i = scores_i[:, 0].unsqueeze(1)  # Make it (N, 1)
+                            
+                    # Fill in actual detections
+                    bboxes[i, :num_dets, :] = bboxes_i
+                    scores[i, :num_dets, :] = scores_processed_i
             
+            # Normalize the Bboxes - convert from [x1, y1, x2, y2] to [cx, cy, w, h] in range [0,1]
+            
+            # Extract coordinates
+            x1, y1, x2, y2 = bboxes[..., 0], bboxes[..., 1], bboxes[..., 2], bboxes[..., 3]
+            
+            # Convert to center format
+            cx = (x1 + x2) / 2.0
+            cy = (y1 + y2) / 2.0
+            w = x2 - x1
+            h = y2 - y1
+            
+            # Normalize by image dimensions
+            cx = cx / self.input_resolution
+            cy = cy / self.input_resolution
+            w = w / self.input_resolution
+            h = h / self.input_resolution
+            
+            # Stack back together
+            normalized_bboxes = torch.stack([cx, cy, w, h], dim=-1)
+            return normalized_bboxes, scores
         else:
             return x if self.original_model.model.model[-1].training else x[1]
 
@@ -246,13 +295,9 @@ class yolo(nn.Module):
                     with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=mixed_precision):
                         preds = self.forward(images)
 
-                        for p in preds:
-                            print(p.shape)
-                        print(target_dict)
-                        
                         # Compute loss
                         loss = self.loss_criteria(preds, target_dict)
-                        loss = sum(loss.values())  # Sum individual loss components
+                        loss = loss[0]  # Sum individual loss components
 
                     # Backward pass with gradient scaling
                     scaler.scale(loss).backward()
@@ -355,14 +400,18 @@ class yolo(nn.Module):
 
                 # Move data to GPU
                 images = torch.stack([img.to(self.device).float() for img in images])
-                gts = targets.to(self.device)
 
+                # Convert target list into a batch dictionary and move to device
+                target_dict = self.create_batch_dict(targets)
+                for key, value in target_dict.items():
+                        target_dict[key] = value.to(self.device)
+                
                 # Forward pass
                 preds = self.forward(images)
 
                 # Compute loss
-                loss = self.loss_criteria(preds, gts)  # Pass None for optional params
-                loss = sum(loss.values())
+                loss = self.loss_criteria(preds, target_dict)
+                loss = loss[0]  # Sum individual loss components
 
                 total_val_loss += loss.item()
 
@@ -393,16 +442,14 @@ class yolo(nn.Module):
             for batch in validation_dataloader:
                 #print("Loaded data...")
                 inputs, labels = list(batch['ego'].values())[:2]
-                
 
                 # Move inputs and ground truths to the device
                 inputs = inputs.to(self.device).float()
                 gts = labels.to(self.device)
-                
-                #print("Predicting...")
+
                 # Forward pass
                 bboxes, scores = self.forward(inputs)
-                
+
                 # Ensure scores are tensor of type float
                 scores = scores.float()
                 
@@ -453,7 +500,10 @@ class yolo(nn.Module):
                             "boxes": torch.zeros((0, 4), device=self.device),
                             "labels": torch.zeros(0, dtype=torch.int64, device=self.device)
                         })
-                
+
+                # Make sure preds and gts_processed have the same length
+                assert len(preds) == len(gts_processed), f"Mismatch between predictions ({len(preds)}) and ground truths ({len(gts_processed)})"
+
                 # Update metrics
                 metric.update(preds, gts_processed)
                 num_samples += len(inputs)
