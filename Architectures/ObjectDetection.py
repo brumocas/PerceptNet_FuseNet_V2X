@@ -138,4 +138,5 @@ class ObjectDetectionClass(object):
             height = self.parsed_data['preprocess']['args']['height']
             if width != height:
                 print("YoloV12 only works for square inputs")
+                exit()
             self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, input_resolution=width, extract_features=self.extract_features).to(self.device)

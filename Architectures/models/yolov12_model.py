@@ -22,32 +22,33 @@ class yolo(nn.Module):
         Init class
         """
         super(yolo, self).__init__()
-        self.name = name
-        self.nic = nic
-        self.nc = nc
-        self.max_det = max_det
-        self.reg_max = 16 # for each bounding box regression the model will predict a probability distribution over N possible values for each coordinate, default: 16
+        self.name = name # Coco pretrained weights
+        self.nic = nic # Number of input channels
+        self.nc = nc # Number of classes 
+        self.max_det = max_det # Number of max detections
+        self.reg_max = 16 # For each bounding box regression the model will predict a probability distribution over N possible values for each coordinate, default: 16
         self.no = self.nc + self.reg_max * 4 # Number of outputs
-        self.input_resolution = input_resolution
-        self.predict = predict
-        self.conf_thres = conf_thres
-        self.iou_thres = iou_thres
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
-        self.extract_features = extract_features # Whether to extract features or not
+        self.input_resolution = input_resolution # Input resolution
+        self.predict = predict # Whether in predict mode or not
+        self.conf_thres = conf_thres # Confidence threshold
+        self.iou_thres = iou_thres # IOU threshold
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Device for training
+        self.extract_features = extract_features # Whether to extract features or not (NOTE: Only available in FPV architecture)
 
+        # Name to select COCO pretrained weights
         assert self.name in ["yolo11n.pt", "yolo11s.pt", "yolo11m.pt", "yolo11l.pt", "yolo11x.pt", 
                              "yolo11n.yaml", "yolo11s.yaml", "yolo11m.yaml", "yolo11l.yaml", "yolo11x.yaml", 
                              "yolo12n.pt", "yolo12s.pt", "yolo12m.pt", "yolo12l.pt", "yolo12x.pt", 
                              "yolo12n.yaml", "yolo12s.yaml", "yolo12m.yaml", "yolo12l.yaml", "yolo12x.yaml"], "Select a valid pretrained model or configuration file."
 
-        self.original_model = YOLO(self.name) # load the model - pretrained *.pt models as well as configuration *.yaml files can be passed
+        # Load the model - pretrained *.pt models as well as configuration *.yaml files can be passed
+        self.original_model = YOLO(self.name) 
         
-        # Load the feature extractor
+        # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
             self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
 
-
-        # adapt model to the number of input channels
+        # Adapt model to the number of input channels
         self.original_model.model.model[0].conv = nn.Conv2d(in_channels=self.nic,
                                                             out_channels=self.original_model.model.model[0].conv.out_channels, 
                                                             kernel_size=self.original_model.model.model[0].conv.kernel_size, 
@@ -55,15 +56,14 @@ class yolo(nn.Module):
                                                             padding=self.original_model.model.model[0].conv.padding, 
                                                             bias=self.original_model.model.model[0].conv.bias)
         
-        # adapt model to the number of classes in the dataset
+        # Adapt model to the number of classes in the dataset
         self.original_model.model.model[-1].nc = self.nc
         self.original_model.model.model[-1].max_det = self.max_det
         self.original_model.model.model[-1].no = self.no
         self.original_model.model.model[-1].reg_max = self.reg_max
         
         # head stride: aligns the scale of predicted bounding boxes and anchor points with the ground-truth boxes and labels
-        # self.original_model.model.model[-1].stride = torch.tensor([8., 16., 32.]) # default: tensor([ 8., 16., 32.]) # do NOT change
-
+        # self.original_model.model.model[-1].stride = torch.tensor([8., 16., 32.]) # default: tensor([ 8., 16., 32.]) # NOTE: do NOT change
         self.ch = [self.original_model.model.model[:-1][i].cv2.conv.out_channels for i in self.original_model.model.model[-1].f]
         c2, c3 = max((16, self.ch[0] // 4, self.reg_max * 4)), max(self.ch[0], min(self.nc, 100)) # channels
 
@@ -71,7 +71,7 @@ class yolo(nn.Module):
         self.original_model.model.model[-1].cv3 = nn.ModuleList(nn.Sequential(Conv(x, c3, 3), Conv(c3, c3, 3), nn.Conv2d(c3, self.nc, 1)) for x in self.ch) # this differs from the YOLOv10, plus, as the YOLOv10 is an end2end model, YOLOv10 has also one2one_cv2 and one2one_cv3
         self.original_model.model.model[-1].dfl = DFL(self.reg_max) if self.reg_max > 1 else nn.Identity()
 
-        # note: in this Ultralytics function bias_init(), the resolution 640 is hardcoded as a reference resolution. If a different image resolution is used, 
+        # NOTE: in this Ultralytics function bias_init(), the resolution 640 is hardcoded as a reference resolution. If a different image resolution is used, 
         # the fixed value of 640 will no longer match the actual input resolution. This mismatch could make the initial bias suboptimal
         # init weights, biases
         for a, b, s in zip(self.original_model.model.model[-1].cv2, self.original_model.model.model[-1].cv3, self.original_model.model.model[-1].stride):
@@ -79,9 +79,12 @@ class yolo(nn.Module):
             b[-1].bias.data[: self.original_model.model.model[-1].nc] = math.log(5 / self.original_model.model.model[-1].nc / (self.input_resolution / s) ** 2) # default math.log(5 / self.original_model.model.model[-1].nc / (640 / s) ** 2)
         initialize_weights(self.original_model.model.model[-1])
 
-        # V8 detection loss
-        self.original_model.model.args = SimpleNamespace(box=7.5, cls=0.5, dfl=1.5)
+        # Pass model to device
         self.original_model = self.original_model.to(self.device)
+        
+        # Yolo V8 detection loss weights
+        self.original_model.model.args = SimpleNamespace(box=7.5, cls=0.5, dfl=1.5)
+        # Yolo V8 detection loss
         self.loss_criteria = v8DetectionLoss(self.original_model.model, tal_topk=20)
         
 
@@ -93,7 +96,7 @@ class yolo(nn.Module):
         - x: Input model data tensor
         - batch: Dictionary to handle denoising during training from create_batch_dict function
         """
-        # Extract features
+        # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # Split the batch (first two channels from the rest)
             x_bev = x[:, :2, :, :]              # First 2 channels: (N, 2, H, W)
@@ -125,9 +128,10 @@ class yolo(nn.Module):
             scores_processed = scores[:, 0]
             return bboxes.unsqueeze(0), scores_processed.unsqueeze(1).unsqueeze(0)
             """
-            # post-process - x is a list of tensors, one per image in batch
+            # Post-process - x is a list of tensors, one per image in batch
             x = non_max_suppression(x, conf_thres=self.conf_thres, iou_thres=self.iou_thres)
-                    
+
+            # Max batch size        
             batch_size = len(x)
             max_detections = max([det.shape[0] for det in x]) if any(det.shape[0] > 0 for det in x) else 1
                     
@@ -150,7 +154,7 @@ class yolo(nn.Module):
                     scores[i, :num_dets, :] = scores_processed_i
             
             # Normalize the Bboxes - convert from [x1, y1, x2, y2] to [cx, cy, w, h] in range [0,1]
-            
+
             # Extract coordinates
             x1, y1, x2, y2 = bboxes[..., 0], bboxes[..., 1], bboxes[..., 2], bboxes[..., 3]
             
@@ -272,13 +276,12 @@ class yolo(nn.Module):
 
                 # Enable training mode
                 self.set_trainable()
-                self.predict = False
+                self.predict = False 
 
                 # Training Loop with tqdm progress bar
                 train_loader = tqdm(train_dataloader, desc=f"Epoch {epoch+1}/{num_epochs} [Training]", leave=True)
                 for batch_idx, batch in enumerate(train_loader):
                     images, targets = list(batch['ego'].values())[:2]
-
 
                     # Move images and targets to GPU
                     images = torch.stack([img.to(self.device).float() for img in images])
@@ -422,18 +425,19 @@ class yolo(nn.Module):
 
     def validate_map(self, validation_dataloader):
         """
-        Runs validation loop and returns Mean Average Precision (map) at avg 0.5, 0.7, 0.75 with 0.25 threshold.
+        Runs validation loop and returns Mean Average Precision (map) at avg 0.5 with 0.25 threshold.
         
         Args:
             validation_dataloader (DataLoader): Validation dataloader containing images and ground truth annotations.
             
         Returns:
-            result: Validation metrics (avg mAP at 0.5, 0.7, 0.75).
+            result: Validation metrics (avg mAP at 0.5).
         """
-        #metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75])
+
         metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5])
 
-        self.set_eval()  # Set the model to evaluation mode
+        # Set the model to evaluation mode
+        self.set_eval()  
         self.predict = True
         num_samples = 0
         
