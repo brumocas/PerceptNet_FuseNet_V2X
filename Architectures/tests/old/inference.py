@@ -178,7 +178,7 @@ class ObjectDetectionInference:
 
             labeled_image = base_image.copy()
 
-                
+        """       
         # Draw Bounding Boxes & Labels 
         for obj_id, xc, yc, w, h in gts:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
@@ -189,8 +189,9 @@ class ObjectDetectionInference:
             
             # Draw the ground truth bounding box (Green box)
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
+        """
 
-        
+        z
         # Draw Bounding Boxes & Labels
         for xc, yc, w, h in preds:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
