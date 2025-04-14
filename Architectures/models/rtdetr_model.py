@@ -14,7 +14,7 @@ class rtdetr(nn.Module):
     """
     RT-DETR model class for model training and model loading
     """
-    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, predict=False, extract_features=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False):
         """
         Init class
         """
