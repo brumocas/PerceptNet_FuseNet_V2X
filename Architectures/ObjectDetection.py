@@ -132,18 +132,18 @@ class ObjectDetectionClass(object):
     def get_model(self):
         """Set model based on model name."""
         if self.model_name == 'RT-DETR':
-            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, extract_features=self.extract_features).to(self.device)
-        elif self.model_name == 'YoloV12':
+            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features).to(self.device)
+        elif self.model_name == 'Yolo12':
             width = self.parsed_data['preprocess']['args']['width']
             height = self.parsed_data['preprocess']['args']['height']
             if width != height:
-                print("YoloV12 only works for square inputs")
+                print("Yolo12 only works for square inputs")
                 exit()
-            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, input_resolution=width, extract_features=self.extract_features).to(self.device)
-        elif self.model_name == 'YoloV11':
+            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features).to(self.device)
+        elif self.model_name == 'Yolo11':
             width = self.parsed_data['preprocess']['args']['width']
             height = self.parsed_data['preprocess']['args']['height']
             if width != height:
-                print("YoloV11 only works for square inputs")
+                print("Yolo11 only works for square inputs")
                 exit()
-            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, input_resolution=width, extract_features=self.extract_features).to(self.device)
+            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features).to(self.device)

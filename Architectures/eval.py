@@ -123,12 +123,12 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
         test_results = None
 
         #print("Evaluating Train Data:")
-        train_results = self.evaluate_dataloader(self.train_dl)
-        print(f"Train Results: {train_results}")
+        #train_results = self.evaluate_dataloader(self.train_dl)
+        #print(f"Train Results: {train_results}")
 
         #print("Evaluating Validation Data:")
-        valid_results = self.evaluate_dataloader(self.valid_dl)
-        print(f"Validation Results: {valid_results}")
+        #valid_results = self.evaluate_dataloader(self.valid_dl)
+        #print(f"Validation Results: {valid_results}")
 
         print("Evaluating Test Data:")
         test_results = self.evaluate_dataloader(self.test_dl)

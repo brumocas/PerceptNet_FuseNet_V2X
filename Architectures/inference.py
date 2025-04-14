@@ -15,7 +15,7 @@ class ObjectDetectionInference(ObjectDetectionClass):
     def __init__(self, yaml_file_path, weights_path=None):
         super(ObjectDetectionInference, self).__init__(yaml_file_path, weights_path=weights_path)  # Call parent's __init__ method
 
-        # Set fixed seed for eval (Overide)
+        # Set fixed seed for eval (Override)
         self.seed = 0
         self.set_seed()
 
@@ -87,7 +87,19 @@ class ObjectDetectionInference(ObjectDetectionClass):
 
             labeled_image = base_image.copy()
 
-                
+
+        # Draw Bounding Boxes & Labels 
+        for xc, yc, w, h in preds:
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            x_min = int((xc - w / 2) * width)
+            x_max = int((xc + w / 2) * width)
+            y_min = int((yc - h / 2) * height)
+            y_max = int((yc + h / 2) * height)
+            
+            # Draw the ground truth bounding box (Green box)
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 0, 255), 2)
+        
+        
         # Draw Bounding Boxes & Labels 
         for obj_id, xc, yc, w, h in gts:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
@@ -99,7 +111,8 @@ class ObjectDetectionInference(ObjectDetectionClass):
             # Draw the ground truth bounding box (Green box)
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
 
-        
+
+        """
         # Draw Bounding Boxes & Labels
         for xc, yc, w, h in preds:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
@@ -120,7 +133,7 @@ class ObjectDetectionInference(ObjectDetectionClass):
                 y_end = min(i + dash_length, y_max)
                 cv2.line(labeled_image, (x_min, i), (x_min, y_end), (0, 0, 255), 1)
                 cv2.line(labeled_image, (x_max, i), (x_max, y_end), (0, 0, 255), 1)
-
+        """
         return labeled_image
 
 
@@ -140,7 +153,7 @@ def parse_args():
     parser.add_argument(
         "--num_inferences", 
         type=int, 
-        default=50, 
+        default=500, 
         help="Number of inference steps to run"
     )
     return parser.parse_args()
