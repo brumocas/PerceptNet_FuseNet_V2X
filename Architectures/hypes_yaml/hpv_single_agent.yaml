@@ -32,8 +32,8 @@ yaml_parser: "load_tpv_params" # Same as tpv_load_params
 
 # preprocess-related
 preprocess:
-  # options: FPVPreprocessor
-  core_method: 'FPVPreprocessor'
+  # options: HPVPreprocessor
+  core_method: 'HPVPreprocessor'
   args:
     width: &width 640 # Width of the inputs
     height: &height 640 # Height of the inputs 
@@ -78,10 +78,10 @@ model:
     num_channels: 1 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 8 # Batch size
+    batch_size: 4 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 15 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'hpv_single_agent_yolo11s_1' # Training summary name
+    summary_name: 'hpv_single_agent_yolo11m_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
