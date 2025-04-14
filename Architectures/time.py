@@ -68,7 +68,7 @@ def parse_args():
     parser.add_argument(
         "--num_inferences", 
         type=int, 
-        default=1000, 
+        default=500, 
         help="Number of inference steps to run"
     )
     return parser.parse_args()
