@@ -34,9 +34,7 @@ class ObjectDetectionTime(ObjectDetectionClass):
         self.model.set_eval()  # Set model to evaluation mode
         self.model.predict = True  # Custom flag if needed
 
-        # --------------------------
-        # 🔥 GPU Warm-Up with Noise
-        # --------------------------
+        # GPU Warm-Up with Noise
         print(f"Running {warmup_steps} warm-up steps with random noise...")
         with torch.no_grad():
             for _ in range(warmup_steps):
@@ -46,9 +44,7 @@ class ObjectDetectionTime(ObjectDetectionClass):
                 noise = torch.randn_like(input_sample).to(self.device).float()
                 _ = self.model(noise)
 
-            # --------------------------
-            # ⏱️ Timed Inference
-            # --------------------------
+            # Timed Inference
             print(f"Running {num_inferences} timed inferences...")
             timings = []
             dataloader_iter = iter(dataloader)
