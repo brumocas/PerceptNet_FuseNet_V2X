@@ -21,37 +21,61 @@ class ObjectDetectionTime(ObjectDetectionClass):
         self.seed = 0
         self.set_seed()
 
-    def inference_time(self, dataloader, num_inferences):
+
+    def inference_time(self, dataloader, num_inferences, warmup_steps=5):
         """
-        Get Inference time on the given dataloader
-        """
-        self.model.set_eval()
-        self.model.predict = True
+        Measure the average inference time (forward pass only) over a specified number of batches.
         
-        i = 0
-        with torch.no_grad():  # Disable gradient computation
-            # Start Timer
-            start = time.perf_counter()
-            
-            for batch in tqdm(dataloader, total=num_inferences, desc="Running Inference"):
-                i += 1
-                if i > num_inferences:
+        Args:
+            dataloader (DataLoader): The DataLoader to iterate over.
+            num_inferences (int): Number of timed inference steps.
+            warmup_steps (int): Number of warm-up steps using random noise.
+        """
+        self.model.set_eval()  # Set model to evaluation mode
+        self.model.predict = True  # Custom flag if needed
+
+        # --------------------------
+        # 🔥 GPU Warm-Up with Noise
+        # --------------------------
+        print(f"Running {warmup_steps} warm-up steps with random noise...")
+        with torch.no_grad():
+            for _ in range(warmup_steps):
+                # Assume input shape from a sample batch
+                sample_batch = next(iter(dataloader))
+                input_sample = list(sample_batch['ego'].values())[0]
+                noise = torch.randn_like(input_sample).to(self.device).float()
+                _ = self.model(noise)
+
+            # --------------------------
+            # ⏱️ Timed Inference
+            # --------------------------
+            print(f"Running {num_inferences} timed inferences...")
+            timings = []
+            dataloader_iter = iter(dataloader)
+
+            for _ in tqdm(range(num_inferences), desc="Running Inference"):
+                try:
+                    batch = next(dataloader_iter)
+                except StopIteration:
                     break
-                inputs, labels = list(batch['ego'].values())[:2]
 
-                # Move inputs and ground truths to the device
+                inputs, _ = list(batch['ego'].values())[:2]
                 inputs = inputs.to(self.device).float()
-                gts = labels.to(self.device)
 
-                # Forward pass
-                bboxes, scores = self.model(inputs)
+                torch.cuda.synchronize()
+                start = time.perf_counter()
 
-            # Stop Timer
-            end = time.perf_counter()
-            total_time = (end - start) * 1000/(num_inferences)  # convert to milliseconds
-            print(f"Execution time: {total_time:.4f} ms")
+                _ = self.model(inputs)
 
-        
+                torch.cuda.synchronize()
+                end = time.perf_counter()
+
+                timings.append((end - start) * 1000)  # ms
+
+            avg_time = sum(timings) / len(timings)
+            print(f"Average inference time: {avg_time:.4f} ms over {len(timings)} batches")
+
+
 def parse_args():
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description="Object Detection Model Inference")
