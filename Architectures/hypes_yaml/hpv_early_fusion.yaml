@@ -35,8 +35,8 @@ max_distance_to_ego: 70 # Default is 70m in OPV2V
 
 # preprocess-related
 preprocess:
-  # options: FPVPreprocessor
-  core_method: 'FPVPreprocessor'
+  # options: HPVPreprocessor
+  core_method: 'HPVPreprocessor'
   args:
     width: &width 640 # Width of the inputs
     height: &height 640 # Height of the inputs 
@@ -76,15 +76,15 @@ model:
   #name: 'Yolo12'
   name: 'Yolo11'
   args:
-    extract_features: True
+    extract_features: False
     num_classes: 1 # Model number of classes
     num_channels: 1 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 8 # Batch size
+    batch_size: 4 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 15 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'hpv_early_fusion_yolo11s_1' # Training summary name
+    summary_name: 'hpv_early_fusion_yolo11m_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
