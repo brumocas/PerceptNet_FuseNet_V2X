@@ -28,8 +28,9 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
         Returns:
             dict: Evaluation metrics (mAP at different IoU thresholds).
         """
-        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75], extended_summary=False)
-        
+        #metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75], iou_type='bbox', extended_summary=False, rec_thresholds=[i / 10 for i in range(11)])
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75], iou_type='bbox', extended_summary=False)
+
         self.model.set_eval()  # Set the model to evaluation mode
         self.model.predict = True
         num_samples = 0
@@ -38,7 +39,6 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
             for batch in tqdm(dataloader, desc="Evaluating"):  # Add progress bar
                 #print("Loaded data...")
                 inputs, labels = list(batch['ego'].values())[:2]
-                
 
                 # Move inputs and ground truths to the device
                 inputs = inputs.to(self.device).float()
@@ -62,7 +62,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
                 # Prepare predictions for evaluation
                 preds = [
                     {
-                        "boxes": b,
+                        "boxes": b * 640,
                         "scores": s.squeeze(-1),
                         "labels": torch.zeros(s.shape[0], dtype=torch.int64, device=s.device)  # All predictions are class 0
                     } for b, s in zip(filtered_bboxes, filtered_scores)
@@ -88,16 +88,17 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
                     # Create ground truth dict with valid boxes
                     if len(valid_boxes) > 0:
                         gts_processed.append({
-                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes (assuming column 0 is label)
+                            "boxes": valid_boxes[:, 1:5] * 640,  # Extract bounding boxes (assuming column 0 is label)
                             "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels from column 0
                         })
                     else:
                         # If no valid boxes, add an empty dict with tensors on the correct device
                         gts_processed.append({
-                            "boxes": torch.zeros((0, 4), device=self.device),
-                            "labels": torch.zeros(0, dtype=torch.int64, device=self.device)
+                            "boxes": torch.zeros([], device=self.device),
+                            "labels": torch.zeros([], dtype=torch.int64, device=self.device)
                         })
-                    
+                        print("Gts", gts_processed)
+                
                 # Make sure preds and gts_processed have the same length
                 assert len(preds) == len(gts_processed), f"Mismatch between predictions ({len(preds)}) and ground truths ({len(gts_processed)})"
                 
@@ -107,7 +108,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
         
         # Compute evaluation metrics
         results = metric.compute()
-        
+        print(results)
         return {
             "num_samples": num_samples,
             "mAP": results['map'],
