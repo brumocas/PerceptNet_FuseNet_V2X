@@ -78,7 +78,7 @@ model:
     num_channels: 1 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 4 # Batch size
+    batch_size: 8 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 15 # Training number of epochs

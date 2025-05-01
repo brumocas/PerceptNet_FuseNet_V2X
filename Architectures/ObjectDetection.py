@@ -17,7 +17,6 @@ from data_utils.datasets.fbevsingleagentdataset import FBEVSingleAgentDataset
 from data_utils.datasets.fbevearlyfusiondataset import FBEVEarlyFusionDataset
 from data_utils.datasets.hpvsingleagentdataset import HPVSingleAgentDataset
 from data_utils.datasets.hpvearlyfusiondataset import HPVEarlyFusionDataset
-
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -146,13 +145,13 @@ class ObjectDetectionClass(object):
             if width != height:
                 print("Yolo12 only works for square inputs")
                 exit()
-            # NOTE: Using the medium version
-            self.model = yolo(name='yolo12m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features).to(self.device)
+            # NOTE: Using the largest version
+            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features).to(self.device)
         elif self.model_name == 'Yolo11':
             width = self.parsed_data['preprocess']['args']['width']
             height = self.parsed_data['preprocess']['args']['height']
             if width != height:
                 print("Yolo11 only works for square inputs")
                 exit()
-            # NOTE: Using the medium version
-            self.model = yolo(name='yolo11m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features).to(self.device)
+            # NOTE: Using the largest version
+            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features).to(self.device)

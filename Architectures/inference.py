@@ -86,8 +86,8 @@ class ObjectDetectionInference(ObjectDetectionClass):
                 base_image = cv2.cvtColor(base_image, cv2.COLOR_GRAY2BGR)
 
             labeled_image = base_image.copy()
-
-
+        
+        
         # Draw Bounding Boxes & Labels 
         for xc, yc, w, h in preds:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
@@ -111,7 +111,6 @@ class ObjectDetectionInference(ObjectDetectionClass):
             # Draw the ground truth bounding box (Green box)
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
 
-
         """
         # Draw Bounding Boxes & Labels
         for xc, yc, w, h in preds:
@@ -133,7 +132,7 @@ class ObjectDetectionInference(ObjectDetectionClass):
                 y_end = min(i + dash_length, y_max)
                 cv2.line(labeled_image, (x_min, i), (x_min, y_end), (0, 0, 255), 1)
                 cv2.line(labeled_image, (x_max, i), (x_max, y_end), (0, 0, 255), 1)
-        """
+        """      
         return labeled_image
 
 

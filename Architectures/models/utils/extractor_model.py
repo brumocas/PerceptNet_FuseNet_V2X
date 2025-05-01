@@ -2,7 +2,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-
+# NOTE: Used in FPV first model test (97.7 AP@0.5)
 class FeatureExtractor(nn.Module):
     def __init__(self, in_channels):
         super(FeatureExtractor, self).__init__()
