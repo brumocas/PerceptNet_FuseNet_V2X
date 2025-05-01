@@ -2,9 +2,8 @@
 # Author: Runsheng Xu <rxx3386@ucla.edu>, Yifan Lu <yifan_lu@sjtu.edu.cn>
 # License: TDG-Attribution-NonCommercial-NoDistrib
 
-# NOTE: Used only for opencood evaluation
+# NOTE: Only used for opencood evaluation
 import os
-
 import numpy as np
 import torch
 
