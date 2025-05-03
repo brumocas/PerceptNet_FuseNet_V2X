@@ -9,13 +9,14 @@ from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 from models.utils.extractor_model import FeatureExtractor
 from models.fusion_model import FusionModel
+from models.utils.bev_compressor_model import BEVCompressor
 
 
 class rtdetr(nn.Module):
     """
     RT-DETR model class for model training and model loading
     """
-    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False, bev_compressor=False):
         """
         Init class
         """
@@ -28,6 +29,7 @@ class rtdetr(nn.Module):
         self.predict = predict  # Whether the model is in prediction mode
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
         self.extract_features = extract_features # Whether to extract features or not
+        self.bev_compressor = bev_compressor # Whether to use BEV compressor or not
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
 
         # Ensure the provided model name is valid
@@ -39,7 +41,11 @@ class rtdetr(nn.Module):
         # Load the feature extractor
         if self.extract_features:
             self.feature_extractor = FeatureExtractor(in_channels=4)
-            self.fusion_model = FusionModel().to(self.device) 
+            self.fusion_model = FusionModel().to(self.device)
+
+        # Load the BEV compressor model
+        if self.bev_compressor:
+            self.bev_compressor_extractor = BEVCompressor(in_channels=9, out_channels=self.input_channels).to(self.device)
 
         # Load the original RT-DETR model (can be either a .pt model or a .yaml config)
         self.original_model = RTDETR(self.name)
@@ -89,6 +95,11 @@ class rtdetr(nn.Module):
             """
             # NOTE: Second FPV feature extractor
             x = self.fusion_model(x)  # Fuse features from different channels
+            
+        # Compress features (NOTE: Only available in GBEV architecture)
+        elif self.bev_compressor:
+            # NOTE: First BEV feature extractor/compressor
+            x = self.bev_compressor_extractor(x) 
 
         y = []
         
