@@ -75,10 +75,15 @@ data_augment:
 
 # model params-related
 model:
-  name: 'RT-DETR'
+  name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
   args:
+    #  V1:
+    #  bev_compressor: False # Use BEV compressor
+    #  num_channels: 3 # Input model number of channels
+    #  V2:
+    bev_compressor: True # Use BEV compressor
+    num_channels: 3 # Input model number of channels 
     num_classes: 1 # Model number of classes
-    num_channels: 3 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
     batch_size: 1 # Batch size

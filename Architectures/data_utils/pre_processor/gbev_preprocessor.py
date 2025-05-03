@@ -24,6 +24,7 @@ class GBEVPreprocessor(BasePreprocessor):
         self.lidar_range = self.params['cav_lidar_range']  # Expecting (x_min, x_max, y_min, y_max, z_min, z_max)
         self.order = self.params['order']
         self.normalization_params = None
+        self.num_splits = 3  # Number of splits for the PCD points based on z coordinate
 
 
     def process_pcd_projection(self, pcd_points):
@@ -39,22 +40,27 @@ class GBEVPreprocessor(BasePreprocessor):
         """
 
         # Reset variables
-        self.input = None
-        self.input_mask = None
-        self.mask = np.zeros((self.image_size[0], self.image_size[1]))
-        self.height_max_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.height_mean_map = np.zeros((self.image_size[0], self.image_size[1]))
-        self.height_std_map = np.zeros((self.image_size[0], self.image_size[1]))
+        self.input = []
+        self.input_mask = []
 
         # Remove the lidar points of the ego vehicle itself
         pcd_points = mask_ego_points(pcd_points)
-        
-        # Project BEV view
-        self.project_points_to_bev_map(pcd_points)
-        
-        # Create an input to store the BEV projected data
-        self.input = np.array([self.height_max_map, self.height_mean_map, self.height_std_map])
-        self.input_mask = np.array([self.mask])
+
+        # Split pcd in subsets based on the z coordinate
+        pcd_points_list = self.split_pcd(pcd_points, num_splits=self.num_splits)
+
+        # Iterate through the splits and project each subset to BEV
+        for pcd_points in pcd_points_list:
+            # Project BEV view
+            height_max_map, height_mean_map, height_std_map, mask = self.project_points_to_bev_map(pcd_points)
+            self.input.append(height_max_map)
+            self.input.append(height_mean_map)
+            self.input.append(height_std_map)
+            self.input_mask.append(mask)
+
+        # Convert input and mask to numpy arrays
+        self.input = np.array(self.input)
+        self.input_mask = np.array(self.input_mask)
 
         # Normalize input data
         self.normalize()
@@ -63,6 +69,32 @@ class GBEVPreprocessor(BasePreprocessor):
         return {
             "input": self.input
         }
+    
+
+    def split_pcd(self, pcd_points, num_splits):
+        """
+        Split the PCD points into subsets based on the z coordinate
+        
+        Parameters:
+        - pcd_points: (N, 4) array of LiDAR points (x, y, z, intensity)
+        
+        Returns:
+        - pcd_points_list: List of arrays containing the split PCD points
+        """
+        
+        # Split PCD points based on z coordinate
+        z_min = np.min(pcd_points[:, 2])
+        z_max = np.max(pcd_points[:, 2])
+        z_splits = np.linspace(z_min, z_max, num_splits + 1)
+        pcd_points_list = []
+
+        # Iterate through the splits and create subsets
+        for i in range(num_splits):
+            # Get the points within the current z range
+            mask = (pcd_points[:, 2] >= z_splits[i]) & (pcd_points[:, 2] < z_splits[i + 1])
+            pcd_points_list.append(pcd_points[mask])
+        
+        return pcd_points_list
 
 
     def project_points_to_bev_map(self, points):
@@ -148,90 +180,69 @@ class GBEVPreprocessor(BasePreprocessor):
         # Remove -inf values in max height map
         height_max_map[height_max_map == -np.inf] = 0
         
-        # Update class attributes
-        self.height_max_map = height_max_map
-        self.height_mean_map = height_mean_map
-        self.height_std_map = height_std_map
+
+        return height_max_map, height_mean_map, height_std_map, self.mask
 
 
     def view_map(self, map='max', outf='outf/', name=None):
         """
-        Save GBEV maps
+        Save GBEV maps for splits groups (each with max, mean, std layers)
         
         Parameters:
         - map: (str) Desired map to visualize  ('max', 'mean', or 'std')
         - outf: (str) Output folder
-        - name: (str) Image save name
+        - name: (str or None) Base name for saved images
         """
 
-        # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
 
-        if map == 'max':
-            # Copy map
-            max_map = np.copy(self.input[0])
+        map_index = {'max': 0, 'mean': 1, 'std': 2}
+        if map not in map_index:
+            raise ValueError("Map must be 'max', 'mean', or 'std'.")
 
-            # Scale from 0 to 255
-            max_map_normalized = (max_map  * 255).astype(np.uint8)
+        for i in range(self.num_splits):
+            idx = i * 3 + map_index[map]
+            map_data = np.copy(self.input[idx])
 
-            # Apply gradient and save
-            max_gradient_map = self.apply_gradient_map(max_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/height_max_map.png'
-            cv2.imwrite(filename, max_gradient_map)
-
-        elif map == 'mean':
-            # Copy map
-            mean_map = np.copy(self.input[1])
- 
-            # Scale from 0 to 255
-            mean_map_normalized = (mean_map  * 255).astype(np.uint8)
+            # Normalize to 0–255
+            map_normalized = (map_data * 255).astype(np.uint8)
 
             # Apply gradient and save
-            mean_gradient_map = self.apply_gradient_map(mean_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/height_mean_map.png'
-            cv2.imwrite(filename, mean_gradient_map)
-
-        elif map == 'std':
-            # Copy map
-            std_map = np.copy(self.input[2])
-            
-            # Scale from 0 to 255
-            std_map_normalized = (std_map  * 255).astype(np.uint8)
-
-            # Apply gradient and save
-            std_gradient_map = self.apply_gradient_map(std_map_normalized)
-            filename = f'{outf}/{name}.png' if name else f'{outf}/height_std_map.png'
-            cv2.imwrite(filename, std_gradient_map)
+            gradient_map = self.apply_gradient_map(map_normalized)
+            filename = (
+                f'{outf}/{name}_{i}.png' if name else f'{outf}/height_{map}_map_{i}.png'
+            )
+            cv2.imwrite(filename, gradient_map)
 
 
     def view_mask(self, outf='outf/', name=None):   
         """
-        Save GBEV masks
+        Save 3 GBEV masks.
 
         - 0 values → White
         - 1 values → Blue
 
         Parameters:
         outf : (str) Output folder where the images will be saved
+        name : (str or None) Base name for saved images
         """
 
-        # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
 
-        # Select the correct map
-        mask = np.copy(self.mask)
-        filename = f'{outf}/{name}.png' if name else f'{outf}/mask.png'
+        # Assume self.mask has shape (num_splits, H, W)
+        for i in range(self.num_splits):
+            mask = np.copy(self.input_mask[i])
+            filename = (
+                f'{outf}/{name}_{i}.png' if name else f'{outf}/mask_{i}.png'
+            )
 
-        # Convert mask to 3-channel BGR image
-        mask_image = np.ones((*mask.shape, 3), dtype=np.uint8) * 255  # Initialize white background
+            # Convert mask to 3-channel BGR image
+            mask_image = np.ones((*mask.shape, 3), dtype=np.uint8) * 255  # White background
+            mask_image[mask == 1] = [255, 0, 0]  # Blue (BGR)
 
-        # Apply blue color to mask (1 values)
-        mask_image[mask == 1] = [255, 0, 0]  # Blue color in BGR
+            cv2.imwrite(filename, mask_image)
 
-        # Save image
-        cv2.imwrite(filename, mask_image)
        
-
     def normalize(self):
         """
         Normalize GBEV inputs using min-max scaling and update self.input
@@ -260,7 +271,7 @@ class GBEVPreprocessor(BasePreprocessor):
             
             # Ensure that self.mask[i] exists and is of the same shape as data.
             try:
-                self.input[i] = np.where(self.input_mask, normalized_data, data)
+                self.input[i] = np.where(self.input_mask[i // 3], normalized_data, data)
             except Exception as e:
                 raise ValueError(f"Error applying mask for index {i}: {e}")
 
@@ -284,10 +295,12 @@ class GBEVPreprocessor(BasePreprocessor):
         }
 
 
-    @staticmethod
-    def alias(itr):
+    def alias(self, itr):
         """
         Assigns alias names based on index
         """
-        alias_map = {0: 'height_max', 1: 'height_mean', 2:'height_std'}
+        base_aliases = ['height_max', 'height_mean', 'height_std']
+        repeats = self.num_splits
+
+        alias_map = {i: base_aliases[i % 3] for i in range(repeats * 3)}
         return alias_map.get(itr, f"feature_{itr}")  # Default to feature_X if unknown

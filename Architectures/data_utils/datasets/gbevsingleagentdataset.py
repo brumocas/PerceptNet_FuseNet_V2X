@@ -262,7 +262,7 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
         name = f"scene_{idx}"
 
         # Visualize and save labels
-        self.view_labels(gbev_labels, gbev_input[0], outf=os.path.join(outf, "label/"), name=name)
+        self.view_labels(gbev_labels, gbev_input[6], outf=os.path.join(outf, "label/"), name=name)
 
         # View height map and save
         self.pre_processor.view_map('max', outf=os.path.join(outf, "max/"), name=name)
