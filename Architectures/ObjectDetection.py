@@ -62,7 +62,16 @@ class ObjectDetectionClass(object):
         print(F"Summary:", self.summary_name, "\n")
 
         # Extracting Features
-        self.extract_features = self.parsed_data['model']['args']['extract_features']
+        try:
+            self.extract_features = self.parsed_data['model']['args']['extract_features']
+        except:
+            self.extract_features = False
+
+        # BEV Compressor
+        try:
+            self.bev_compressor = self.parsed_data['model']['args']['bev_compressor']
+        except:
+            self.bev_compressor = False
 
         # Load datasets
         self.train = self.dataset(params=self.parsed_data, train=True)
@@ -138,7 +147,7 @@ class ObjectDetectionClass(object):
     def get_model(self):
         """Set model based on model name."""
         if self.model_name == 'RT-DETR':
-            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features).to(self.device)
+            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features, bev_compressor=self.bev_compressor).to(self.device)
         elif self.model_name == 'Yolo12':
             width = self.parsed_data['preprocess']['args']['width']
             height = self.parsed_data['preprocess']['args']['height']
