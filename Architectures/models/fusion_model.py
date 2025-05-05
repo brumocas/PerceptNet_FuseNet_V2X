@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from models.utils.learnable_channel_model import ChannelwiseLearnableScale
 from models.utils.light_unet_model import LightUNet
+from models.utils.channel_attention_model import ChannelAttention
 
 class FusionModel(nn.Module):
     def __init__(self):
@@ -13,8 +14,9 @@ class FusionModel(nn.Module):
         # U-Net model to process the right and left side view channels (channels 4 and 5 of input)
         self.r_side_l_side = LightUNet(in_channels=2, out_channels=2)
         
-        # Learnable channel-wise scaling module.
-        self.learnable_channel = ChannelwiseLearnableScale(num_channels=6)
+        # Learnable channel-wise scaling module
+        #self.learnable_channel = ChannelwiseLearnableScale(num_channels=6, bev_channels=2, side_channels=4, mode='group', use_sigmoid=True)
+        self.learnable_channel = ChannelAttention(in_channels=6, height=640, width=640, embed_dim=512, num_heads=8, patch_size=32)
 
 
     def forward(self, x):
@@ -33,6 +35,7 @@ class FusionModel(nn.Module):
         x_combined = torch.cat((x_bev, x_fb_out, x_rl_out), dim=1)
 
         # Learnable channel-wise scaling → [B, 6, H, W]
-        x_out = self.learnable_channel(x_combined)
+        #x_out = self.learnable_channel(x_combined)
+        x_out = x_combined
 
         return x_out
