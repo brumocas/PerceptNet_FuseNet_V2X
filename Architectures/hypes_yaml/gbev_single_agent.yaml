@@ -38,6 +38,8 @@ preprocess:
   args:
     width: &width 640 # Width of the inputs
     height: &height 640 # Height of the inputs 
+    num_splits: 1 # Number of splits for the PCD # Version 1
+    #num_splits: 3 # Number of splits for the PCD # Version 2
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 
@@ -72,11 +74,8 @@ data_augment:
 model:
   name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
   args:
-    #  V1:
-    #  bev_compressor: False # Use BEV compressor
-    #  num_channels: 3 # Input model number of channels
-    #  V2:
-    bev_compressor: True # Use BEV compressor
+    bev_compressor: False # Version 1 
+    #bev_compressor: True # Version 2
     num_channels: 3 # Input model number of channels 
     num_classes: 1 # Model number of classes
     metric: 'map' # Eval metric used for training ('map' or 'loss')

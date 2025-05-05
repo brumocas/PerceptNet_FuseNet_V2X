@@ -24,7 +24,7 @@ class GBEVPreprocessor(BasePreprocessor):
         self.lidar_range = self.params['cav_lidar_range']  # Expecting (x_min, x_max, y_min, y_max, z_min, z_max)
         self.order = self.params['order']
         self.normalization_params = None
-        self.num_splits = 3  # Number of splits for the PCD points based on z coordinate
+        self.num_splits = self.params['args']['num_splits']  # Number of splits for the PCD points based on z coordinate
 
 
     def process_pcd_projection(self, pcd_points):
