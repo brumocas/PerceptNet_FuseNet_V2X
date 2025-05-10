@@ -9,6 +9,7 @@ from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 from models.utils.extractor_model import FeatureExtractor
 from models.fusion_model import FusionModel
+from models.PercepNet_fusion_model import PercepNetFusionModel
 from models.utils.bev_compressor_model import BEVCompressor
 
 
@@ -42,6 +43,7 @@ class rtdetr(nn.Module):
         if self.extract_features:
             self.feature_extractor = FeatureExtractor(in_channels=4)
             self.fusion_model = FusionModel().to(self.device)
+            self.perceptnet_feature_extractor = PercepNetFusionModel().to(self.device)
 
         # Load the BEV compressor model
         if self.bev_compressor:
@@ -92,9 +94,11 @@ class rtdetr(nn.Module):
             x_fpv = self.feature_extractor(x_fpv)  # Extract features from FPV channels
 
             x = torch.cat((x_bev, x_fpv), dim=1)   # Concatenate along channel dim: (N, 2 + x_fpv_channels, H, W)
-            """
             # NOTE: Second FPV feature extractor
             x = self.fusion_model(x)  # Fuse features from different channels
+            """
+            # NOTE: PercepNet feature extractor
+            x = self.perceptnet_feature_extractor(x)
             
         # Compress features (NOTE: Only available in GBEV architecture)
         elif self.bev_compressor:
