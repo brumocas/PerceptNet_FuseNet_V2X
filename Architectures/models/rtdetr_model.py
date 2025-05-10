@@ -9,7 +9,7 @@ from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 from models.utils.extractor_model import FeatureExtractor
 from models.fusion_model import FusionModel
-from models.PercepNet_fusion_model import PercepNetFusionModel
+from models.PerceptNet_fusion_model import PerceptNetFusionModel
 from models.utils.bev_compressor_model import BEVCompressor
 
 
@@ -43,7 +43,7 @@ class rtdetr(nn.Module):
         if self.extract_features:
             self.feature_extractor = FeatureExtractor(in_channels=4)
             self.fusion_model = FusionModel().to(self.device)
-            self.perceptnet_feature_extractor = PercepNetFusionModel().to(self.device)
+            self.perceptnet_feature_extractor = PerceptNetFusionModel().to(self.device)
 
         # Load the BEV compressor model
         if self.bev_compressor:
