@@ -2,8 +2,8 @@ name: PerceptNet_single_agent
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
-#test_dir: "../Datasets/OPV2V/test_culver_city"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
 #root_dir: "/data/v2x/OPV2V/train"
@@ -34,11 +34,11 @@ yaml_parser: "load_tpv_params" # Same as tpv_load_params
 preprocess:
   core_method: 'PerceptNetPreprocessor'
   args:
-    width: &width 800 # Width of the inputs
-    height: &height 800 # Height of the inputs 
+    width: &width 640 # Width of the inputs
+    height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  aux_resolution: 400 # Aux resol used for the channels discretization
+  aux_resolution: 0 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -75,7 +75,7 @@ model:
   args:
     extract_features: True
     num_classes: 1 # Model number of classes
-    num_channels: 4 # Input model number of channels
+    num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
     batch_size: 2 # Batch size

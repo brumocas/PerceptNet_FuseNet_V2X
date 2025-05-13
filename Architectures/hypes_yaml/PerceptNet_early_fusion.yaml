@@ -37,8 +37,8 @@ max_distance_to_ego: 70 # Default is 70m in OPV2V
 preprocess:
   core_method: 'PerceptNetPreprocessor'
   args:
-    width: &width 800 # Width of the inputs
-    height: &height 800 # Height of the inputs 
+    width: &width 640 # Width of the inputs
+    height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
   aux_resolution: 400 # Aux resol used for the channels discretization
@@ -78,7 +78,7 @@ model:
   args:
     extract_features: True
     num_classes: 1 # Model number of classes
-    num_channels: 4 # Input model number of channels
+    num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 42 # Random seed
     batch_size: 1 # Batch size
