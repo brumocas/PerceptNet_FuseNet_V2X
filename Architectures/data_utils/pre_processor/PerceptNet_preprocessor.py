@@ -584,10 +584,10 @@ class PerceptNetPreprocessor(BasePreprocessor):
                 "height_max": {"min": H1, "max": H2}, 
                 "height_std": {"min": 0.0, "max": (H2 - H1)/2},
                 "height_mean": {"min": H1, "max": H2},
-                "front_positive": {"min": 0.0, "max": L2/4},
-                "front_negative": {"min": 0.0, "max": -L1/4}, 
-                "side_positive": {"min": 0.0, "max": W2/4},
-                "side_negative": {"min": 0.0, "max": -W1/4}
+                "front_positive": {"min": 0.0, "max": L2},
+                "front_negative": {"min": 0.0, "max": -L1}, 
+                "side_positive": {"min": 0.0, "max": W2},
+                "side_negative": {"min": 0.0, "max": -W1}
         }
     
 
