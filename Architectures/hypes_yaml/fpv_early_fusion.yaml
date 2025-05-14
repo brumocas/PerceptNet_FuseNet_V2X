@@ -87,5 +87,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_early_fusion_v3_yolo12_42' # Training summary name
+    summary_name: 'fpv_early_fusion_rt-detr_42' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

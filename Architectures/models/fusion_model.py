@@ -22,8 +22,4 @@ class FusionModel(nn.Module):
         # Concatenate: BEV + front/back + right/left → [B, 6, H, W]
         x_combined = torch.cat((x_bev, x_features_views), dim=1)
 
-        # Learnable channel-wise scaling → [B, 6, H, W]
-        #x_out = self.learnable_channel(x_combined)
-        x_out = x_combined
-
-        return x_out
+        return x_combined
