@@ -101,41 +101,43 @@ class rfdetr(nn.Module):
         for param in self.original_model.model.model.parameters():
             param.requires_grad = False
 
-# RF-DETR
-rf = rfdetr()
 
-""" 
-# Forward pass
-rf.set_eval()  # Set to evaluation mode for testing
+if __name__ == "__main__":
+    # RF-DETR
+    rf = rfdetr()
 
-# Create a test input tensor
-# Assuming the model expects RGB images with pixel values in [0, 1]
-# Create a batch of 2 images, each 640x640 with 3 channels (RGB)
-batch_size = 2
-test_input = torch.rand(batch_size, 3, 640, 640, dtype=torch.float32)
+    """
+    # Forward pass
+    rf.set_eval()  # Set to evaluation mode for testing
 
-# Move input to the same device as the model
-test_input = test_input.to(rf.device)
+    # Create a test input tensor
+    # Assuming the model expects RGB images with pixel values in [0, 1]
+    # Create a batch of 2 images, each 640x640 with 3 channels (RGB)
+    batch_size = 2
+    test_input = torch.rand(batch_size, 3, 640, 640, dtype=torch.float32)
 
-outputs = rf.forward(test_input)
+    # Move input to the same device as the model
+    test_input = test_input.to(rf.device)
 
-# Print information about the outputs
-if isinstance(outputs, dict):
-    print("\nOutput type: dict")
-    print("Keys:", list(outputs.keys()))
-    for key, value in outputs.items():
-        if isinstance(value, torch.Tensor):
-            print(f"  {key}: shape={value.shape}, dtype={value.dtype}")
-        else:
-            print(f"  {key}: type={type(value)}")
-else:
-    print(f"\nOutput type: {type(outputs)}")
-    
-    if isinstance(outputs, list):
-        print(f"List length: {len(outputs)}")
-        print(f"First element type: {type(outputs[0])}")
-        if len(outputs) > 0 and isinstance(outputs[0], dict):
-            print(f"First element keys: {list(outputs[0].keys())}")
+    outputs = rf.forward(test_input)
 
-print(outputs)
-"""
+    # Print information about the outputs
+    if isinstance(outputs, dict):
+        print("\nOutput type: dict")
+        print("Keys:", list(outputs.keys()))
+        for key, value in outputs.items():
+            if isinstance(value, torch.Tensor):
+                print(f"  {key}: shape={value.shape}, dtype={value.dtype}")
+            else:
+                print(f"  {key}: type={type(value)}")
+    else:
+        print(f"\nOutput type: {type(outputs)}")
+        
+        if isinstance(outputs, list):
+            print(f"List length: {len(outputs)}")
+            print(f"First element type: {type(outputs[0])}")
+            if len(outputs) > 0 and isinstance(outputs[0], dict):
+                print(f"First element keys: {list(outputs[0].keys())}")
+
+    print(outputs)
+    """

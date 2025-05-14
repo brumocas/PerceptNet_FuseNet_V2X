@@ -77,7 +77,8 @@ class Transformer(nn.Module):
             x = ff(x) + x
         return self.norm(x)
 
-class ChannelAttention(nn.Module):  # Add a cool name for this
+
+class ChannelAttention(nn.Module):
     def __init__(self, *, image_size, patch_size, dim, depth, heads, mlp_dim, channels = 3, dim_head = 64):
         super().__init__()
         image_height, image_width = pair(image_size)

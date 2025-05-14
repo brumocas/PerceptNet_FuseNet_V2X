@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from models.utils.eca_model import ECABlock
+from models.utils.eca_block import ECABlock
 
 class BEVCompressor(nn.Module):
     def __init__(self, in_channels=12, out_channels=3):

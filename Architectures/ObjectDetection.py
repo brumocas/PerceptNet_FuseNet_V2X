@@ -6,15 +6,11 @@ from torch.utils.data import DataLoader
 from models.rtdetr_model import rtdetr
 from models.yolov12_model import yolo
 from data_utils.datasets.rvsingleagentdataset import RvSingleAgentDataset
-from data_utils.datasets.tpvsingleagentdataset import TPVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
-from data_utils.datasets.tpvearlyfusiondataset import TPVEarlyFusionDataset
 from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from data_utils.datasets.fpvearlyfusiondataset import FPVEarlyFusionDataset
 from data_utils.datasets.gbevsingleagentdataset import GBEVSingleAgentDataset
 from data_utils.datasets.gbevearlyfusiondataset import GBEVEarlyFusionDataset
-from data_utils.datasets.fbevsingleagentdataset import FBEVSingleAgentDataset
-from data_utils.datasets.fbevearlyfusiondataset import FBEVEarlyFusionDataset
 from data_utils.datasets.hpvsingleagentdataset import HPVSingleAgentDataset
 from data_utils.datasets.hpvearlyfusiondataset import HPVEarlyFusionDataset
 from data_utils.datasets.PerceptNetearlyfusiondataset import PerceptNetEarlyFusionDataset
@@ -120,12 +116,8 @@ class ObjectDetectionClass(object):
         """Set dataset class based on architecture name."""
         if self.name == "rv_single_agent":
             self.dataset = RvSingleAgentDataset
-        elif self.name == "tpv_single_agent":
-            self.dataset = TPVSingleAgentDataset
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
-        elif self.name == "tpv_early_fusion":
-            self.dataset = TPVEarlyFusionDataset
         elif self.name == "fpv_single_agent":
             self.dataset = FPVSingleAgentDataset
         elif self.name == "fpv_early_fusion":
@@ -134,10 +126,6 @@ class ObjectDetectionClass(object):
             self.dataset = GBEVSingleAgentDataset
         elif self.name == "gbev_early_fusion":
             self.dataset = GBEVEarlyFusionDataset
-        elif self.name == "fbev_single_agent":
-            self.dataset = FBEVSingleAgentDataset
-        elif self.name == "fbev_early_fusion":
-            self.dataset = FBEVEarlyFusionDataset
         elif self.name == "hpv_single_agent":
             self.dataset = HPVSingleAgentDataset
         elif self.name == "hpv_early_fusion":
