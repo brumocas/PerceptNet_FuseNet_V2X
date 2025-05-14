@@ -48,7 +48,6 @@ class yolo(nn.Module):
         # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
             self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
-            self.fusion_model = FusionModel().to(self.device) 
 
         # Adapt model to the number of input channels
         self.original_model.model.model[0].conv = nn.Conv2d(in_channels=self.nic,
@@ -100,18 +99,8 @@ class yolo(nn.Module):
         """
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
-            # NOTE: First FPV feature extractor
-            """
-            # Split the batch (first two channels from the rest)
-            x_bev = x[:, :2, :, :]              # First 2 channels: (N, 2, H, W)
-            x_fpv = x[:, 2:, :, :]              # Remaining channels: (N, C-2, H, W)
-
-            x_fpv = self.feature_extractor(x_fpv)  # Extract features from FPV channels
-
-            x = torch.cat((x_bev, x_fpv), dim=1)   # Concatenate along channel dim: (N, 2 + x_fpv_channels, H, W)
-            """
-            # NOTE: Second FPV feature extractor
-            x = self.fusion_model(x)  # Fuse features from different channels
+            # NOTE: FPV feature extractor
+            x = self.feature_extractor(x)
 
         y = []
         
