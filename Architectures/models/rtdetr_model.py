@@ -7,9 +7,7 @@ from ultralytics.models.utils.loss import RTDETRDetectionLoss
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
-from models.utils.extractor_model import FeatureExtractor
-from models.fusion_model import FusionModel
-from models.PerceptNet_fusion_model import PerceptNetFusionModel
+from models.utils.feature_extractor_block import FeatureExtractor
 from models.utils.bev_compressor_model import BEVCompressor
 
 
@@ -41,9 +39,8 @@ class rtdetr(nn.Module):
         
         # Load the feature extractor
         if self.extract_features:
-            self.feature_extractor = FeatureExtractor(in_channels=4)
-            self.fusion_model = FusionModel().to(self.device)
-            self.perceptnet_feature_extractor = PerceptNetFusionModel().to(self.device)
+            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
+            #self.perceptnet_feature_extractor = PerceptNetFusionModel().to(self.device)
 
         # Load the BEV compressor model
         if self.bev_compressor:
@@ -85,24 +82,12 @@ class rtdetr(nn.Module):
 
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
-            # NOTE: First FPV feature extractor
-            """
-            # Split the batch (first two channels from the rest)
-            x_bev = x[:, :2, :, :]              # First 2 channels: (N, 2, H, W)
-            x_fpv = x[:, 2:, :, :]              # Remaining channels: (N, C-2, H, W)
-
-            x_fpv = self.feature_extractor(x_fpv)  # Extract features from FPV channels
-
-            x = torch.cat((x_bev, x_fpv), dim=1)   # Concatenate along channel dim: (N, 2 + x_fpv_channels, H, W)
-            # NOTE: Second FPV feature extractor
-            x = self.fusion_model(x)  # Fuse features from different channels
-            """
-            # NOTE: PercepNet feature extractor
-            x = self.perceptnet_feature_extractor(x)
+            # NOTE: FPV feature extractor
+            x = self.feature_extractor(x)
             
         # Compress features (NOTE: Only available in GBEV architecture)
         elif self.bev_compressor:
-            # NOTE: First BEV feature extractor/compressor
+            # BEV feature extractor/compressor
             x = self.bev_compressor_extractor(x) 
 
         y = []

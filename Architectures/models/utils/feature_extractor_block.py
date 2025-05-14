@@ -2,7 +2,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-# NOTE: Used in FPV first model test (97.7 AP@0.5)
+
 class FeatureExtractor(nn.Module):
     def __init__(self, in_channels):
         super(FeatureExtractor, self).__init__()
@@ -24,7 +24,16 @@ class FeatureExtractor(nn.Module):
         )
 
     def forward(self, x):
-        x = self.encoder(x)
-        x = self.decoder(x)
+        # Split views    
+        x_bev = x[:, :2, :, :]  # BEV inputs
+        x_views = x[:, 2:6, :, :]  # Front & Back Right & Left
+        
+        # Process BEV inputs
+        x_views = self.encoder(x_views)
+        x_views = self.decoder(x_views)
+        
+        # Concatenate BEV and views feature
+        x = torch.cat((x_bev, x_views), dim=1) 
+        
         return x
 

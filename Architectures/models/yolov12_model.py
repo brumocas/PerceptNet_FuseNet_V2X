@@ -10,7 +10,7 @@ from ultralytics.utils.loss import v8DetectionLoss
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
-from models.utils.extractor_model import FeatureExtractor
+from models.utils.feature_extractor_block import FeatureExtractor
 from models.fusion_model import FusionModel
 from types import SimpleNamespace
 
