@@ -10,3 +10,4 @@ runs_server/
 .venv/
 .venv_2/
 samples/
+*.png
