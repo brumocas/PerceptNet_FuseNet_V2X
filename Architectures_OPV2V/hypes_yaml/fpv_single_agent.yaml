@@ -2,8 +2,8 @@ name: fpv_single_agent
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-#test_dir: "../Datasets/OPV2V/test"
-test_dir: "../Datasets/OPV2V/test_culver_city"
+test_dir: "../Datasets/OPV2V/test"
+#test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
 #root_dir: "/data/v2x/OPV2V/train"
@@ -65,7 +65,7 @@ data_augment:
 
   - NAME: random_world_scaling
     #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
-    WORLD_SCALE_RANGE: [ 0.5, 100 ]
+    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
 
 
 # model params-related
@@ -78,11 +78,11 @@ model:
     num_classes: 1 # Model number of classes
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
-    seed: 42 # Random seed
+    seed: 1 # Random seed
     batch_size: 1 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_rt-detr_42' # Training summary name
+    summary_name: 'fpv_single_agent_rt-detr_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
