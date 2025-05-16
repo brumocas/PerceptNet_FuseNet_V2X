@@ -36,7 +36,7 @@ def save_combined_plot(all_train_losses, all_val_metrics, file_labels, dataset_n
         plt.plot(metrics, label=f'{file_labels[i]}')
     plt.title(f'Validation Metric - {dataset_name}')
     plt.xlabel('Epoch')
-    plt.ylabel('Metric')
+    plt.ylabel('AP@0.5')
     plt.legend()
 
     plt.tight_layout()
