@@ -159,24 +159,22 @@ class BaseDataset(Dataset):
                                if os.path.isdir(
                     os.path.join(scenario_folder, x))])
 
-            if self.train:
-                random.shuffle(cav_list)
-                # hard coded to finetune model for specific collaboration modes
+  
+            if self.dataset_mode == 'vc':
+                cav_list = [idx for idx in cav_list if int(idx) >= 0] + \
+                            [idx for idx in cav_list if int(idx) < 0]
+            elif self.dataset_mode == 'v2v':
+                cav_list = [idx for idx in cav_list if int(idx) >= 0]
+            elif self.dataset_mode == 'ic':
+                cav_list = [idx for idx in cav_list if int(idx) < 0] + \
+                            [idx for idx in cav_list if int(idx) >= 0]
+            elif self.dataset_mode == 'i2i':
+                cav_list = [idx for idx in cav_list if int(idx) < 0]
             else:
-                if self.dataset_mode == 'vc':
-                    cav_list = [idx for idx in cav_list if int(idx) >= 0] + \
-                               [idx for idx in cav_list if int(idx) < 0]
-                elif self.dataset_mode == 'v2v':
-                    cav_list = [idx for idx in cav_list if int(idx) >= 0]
-                elif self.dataset_mode == 'ic':
-                    cav_list = [idx for idx in cav_list if int(idx) < 0] + \
-                               [idx for idx in cav_list if int(idx) >= 0]
-                elif self.dataset_mode == 'i2i':
-                    cav_list = [idx for idx in cav_list if int(idx) < 0]
-                else:
-                    raise ValueError(f"{self.dataset_mode} must be either 'vc', 'v2v', or 'vc'")
-                if len(cav_list) == 0:
-                    continue
+                raise ValueError(f"{self.dataset_mode} must be either 'vc', 'v2v', or 'vc'")
+            if len(cav_list) == 0:
+                continue
+
             i = count
             count += 1
             self.scenario_database.update({i: OrderedDict()})

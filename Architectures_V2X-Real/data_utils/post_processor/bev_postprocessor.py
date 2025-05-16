@@ -107,8 +107,7 @@ class BEVPostprocessor(BasePostprocessor):
         object_id_stack = np.vstack(object_id_stack)
 
         # Create a mask to remove the ego vehicle
-        #mask = object_id_stack.flatten() != int(ego_id) 
-        mask = object_id_stack.flatten() != np.inf
+        mask = object_id_stack.flatten() != int(ego_id)
         filtered_object_stack = object_stack[mask]
         filtered_object_id_stack = object_id_stack[mask]
 

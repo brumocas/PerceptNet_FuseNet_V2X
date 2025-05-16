@@ -85,10 +85,6 @@ class FPVEarlyFusionDataset(basedataset.BaseDataset):
                 
             object_stack.append(selected_cav_processed['object_bbx_center'])
             object_id_stack += selected_cav_processed['object_ids']
-        
-        # Visualize the point cloud and detections
-        if self.visualize_data:
-            self.visualize_point_cloud(np.vstack(projected_lidar_stack), object_stack, object_id_stack)
 
         # exclude all repetitive objects
         unique_indices = \
@@ -153,6 +149,10 @@ class FPVEarlyFusionDataset(basedataset.BaseDataset):
 
         # Get the final object IDs based on the range mask
         final_object_ids = [unique_object_ids[i] for i in range(len(range_mask)) if range_mask[i]]
+
+        # Visualize the point cloud and detections
+        if self.visualize_data:
+            self.visualize_point_cloud(np.vstack(projected_lidar_stack_aug), object_bbx_center_valid, final_object_ids)
 
         # Project 3D LiDAR data to 2D BEV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
