@@ -9,7 +9,6 @@ test_dir: "../Datasets/V2X-Real/test"
 #validate_dir: "/data/v2x/V2X-Real/val"
 #test_dir: "/data/v2x/V2X-Real/test"
 
-
 # Dataset mode
 dataset_mode: 'vc'
 
@@ -42,7 +41,7 @@ postprocess:
     height: *height
   cav_lidar_range: *cav_lidar
   order: *order
-  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+  max_num: 200 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
 # data augmentation-related

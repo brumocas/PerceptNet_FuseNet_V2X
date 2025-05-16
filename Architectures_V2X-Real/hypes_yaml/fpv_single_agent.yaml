@@ -39,7 +39,7 @@ postprocess:
     height: *height
   cav_lidar_range: *cav_lidar
   order: *order
-  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+  max_num: 200 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
 # data augmentation-related
@@ -67,7 +67,7 @@ model:
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 1 # Batch size
+    batch_size: 2 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
