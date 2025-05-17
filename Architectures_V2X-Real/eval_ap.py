@@ -44,6 +44,9 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
                 
                 # Forward pass
                 bboxes, scores = self.model.forward(inputs)
+
+                print("Bboxes", bboxes)
+                print("Scores", scores)
                 
                 # Ensure scores are tensor of type float
                 scores = scores.float()
@@ -105,7 +108,9 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
                 # Update metrics
                 metric.update(preds, gts_processed)
                 num_samples += len(inputs)
-        
+                print("Preds", preds)
+                print("Gts", gts_processed)
+                exit()
         # Compute evaluation metrics
         results = metric.compute()
         return {

@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 class yolo(nn.Module):
     """
-    YoloV12 model class for model training and model loading
+    Yolo model class for model training and model loading
     """
     def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False):
         """
@@ -87,7 +87,7 @@ class yolo(nn.Module):
         self.original_model.model.args = SimpleNamespace(box=7.5, cls=0.5, dfl=1.5)
         # Yolo V8 detection loss
         self.loss_criteria = v8DetectionLoss(self.original_model.model, tal_topk=20)
-        
+    
 
     def forward(self, x, embed=None):
         """
@@ -116,32 +116,38 @@ class yolo(nn.Module):
         x = self.original_model.model.model[-1](embed_single) # x[0]: (x1, y1, x2, y2, conf, class)
 
         if self.predict:
-            # NOTE: YOLOv12 post-processing changed, default implementation is optimized for a single image
-
-            # Post-process - x is a list of tensors, one per image in batch
-            x = non_max_suppression(x, conf_thres=self.conf_thres, iou_thres=self.iou_thres)
-
-            # Max batch size        
+            # Run NMS
+            x = non_max_suppression(x, conf_thres=0.001, iou_thres=self.iou_thres, nc=self.nc)
+            
+            # Get batch size and max detections
             batch_size = len(x)
             max_detections = max([det.shape[0] for det in x]) if any(det.shape[0] > 0 for det in x) else 1
-                    
-            # Initialize tensors to hold all detections with padding
+            
+            # Initialize tensors
             bboxes = torch.zeros((batch_size, max_detections, 4), device=self.device)
-            scores = torch.zeros((batch_size, max_detections, 1), device=self.device)
-                    
+            
+            # This will now be [batch_size, max_detections, num_classes]
+            # Each detection has a score vector with confidence in predicted class position, zeros elsewhere
+            scores = torch.zeros((batch_size, max_detections, self.nc), device=self.device)
+            
             # Fill tensors with detections
             for i in range(batch_size):
                 if len(x[i]) > 0:
                     # Get number of detections for this image
                     num_dets = x[i].shape[0]
-                            
-                    # Split each detection into bboxes and scores
-                    bboxes_i, scores_i = x[i].split([4, x[i].size(-1) - 4], dim=-1)
-                    scores_processed_i = scores_i[:, 0].unsqueeze(1)  # Make it (N, 1)
-                            
-                    # Fill in actual detections
-                    bboxes[i, :num_dets, :] = bboxes_i
-                    scores[i, :num_dets, :] = scores_processed_i
+                    
+                    # Extract bboxes
+                    bboxes[i, :num_dets, :] = x[i][:, :4]
+                    
+                    # Process scores for each detection
+                    for j in range(num_dets):
+                        det = x[i][j]
+                        class_idx = int(det[5])         # Class index is in position 5
+                        confidence = float(det[4])      # Confidence is in position 4
+                        
+                        # For this detection, fill in score at position of detected class
+                        scores[i, j, class_idx] = confidence
+                        # All other class positions remain at zero
             
             # Normalize the Bboxes - convert from [x1, y1, x2, y2] to [cx, cy, w, h] in range [0,1]
 
@@ -236,7 +242,7 @@ class yolo(nn.Module):
 
     def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WU=None, warm_up_epochs = 5, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
             """
-            YoloV12 training loop with validation loss and tqdm progress bar.
+            Yolo training loop with validation loss and tqdm progress bar.
 
             Parameters:
             - train_dataloader: DataLoader for training data
@@ -415,57 +421,56 @@ class yolo(nn.Module):
 
     def validate_map(self, validation_dataloader):
         """
-        Runs validation loop and returns Mean Average Precision (map) at avg 0.5 with 0.25 threshold.
+        Runs validation loop and returns Mean Average Precision (map) at avg 0.3 with 0.25 threshold.
         
         Args:
             validation_dataloader (DataLoader): Validation dataloader containing images and ground truth annotations.
             
         Returns:
-            result: Validation metrics (avg mAP at 0.5).
+            result: Validation metrics (mAP at 0.3).
         """
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.3])
 
-        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5])
-
-        # Set the model to evaluation mode
-        self.set_eval()  
+        self.set_eval()  # Set the model to evaluation mode
         self.predict = True
         num_samples = 0
         
         with torch.no_grad():  # Disable gradient computation
-            #for batch in tqdm(validation_dataloader, desc="Validating"):  # Add progress bar
             for batch in validation_dataloader:
-                #print("Loaded data...")
                 inputs, labels = list(batch['ego'].values())[:2]
-
+                
                 # Move inputs and ground truths to the device
                 inputs = inputs.to(self.device).float()
                 gts = labels.to(self.device)
-
+                
                 # Forward pass
                 bboxes, scores = self.forward(inputs)
-
+                
                 # Ensure scores are tensor of type float
                 scores = scores.float()
                 
-                # Filter predictions based on threshold
-                mask = scores > 0.25
-                mask = mask.squeeze(-1)  # Ensure mask is 2D: [batch, num_boxes]
+                # Get the highest score and corresponding class for each box
+                max_scores, predicted_classes = torch.max(scores, dim=-1)
                 
-                filtered_bboxes, filtered_scores = [], []
+                # Filter predictions based on threshold
+                mask = max_scores > 0.25
+                
+                filtered_bboxes, filtered_scores, filtered_classes = [], [], []
                 for i in range(bboxes.shape[0]):  # Loop over batch
                     filtered_bboxes.append(bboxes[i][mask[i]])
-                    filtered_scores.append(scores[i][mask[i]])
+                    filtered_scores.append(max_scores[i][mask[i]])
+                    filtered_classes.append(predicted_classes[i][mask[i]])
                 
-                # Prepare predictions for evaluation
+                # Prepare predictions for evaluation with predicted classes
                 preds = [
                     {
                         "boxes": b,
-                        "scores": s.squeeze(-1),
-                        "labels": torch.zeros(s.shape[0], dtype=torch.int64, device=s.device)  # All predictions are class 0
-                    } for b, s in zip(filtered_bboxes, filtered_scores)
+                        "scores": s,
+                        "labels": c.to(torch.int64)  # Use predicted classes
+                    } for b, s, c in zip(filtered_bboxes, filtered_scores, filtered_classes)
                 ]
                 
-                # Prepare ground truths for evaluation with non-zero filtering (Remove zeros that are padded in the collate function to create batches)
+                # Prepare ground truths for evaluation with non-zero filtering
                 gts_processed = []
                 for g in gts:
                     # Check tensor dimensions and handle appropriately
@@ -485,8 +490,8 @@ class yolo(nn.Module):
                     # Create ground truth dict with valid boxes
                     if len(valid_boxes) > 0:
                         gts_processed.append({
-                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes (assuming column 0 is label)
-                            "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels from column 0
+                            "boxes": valid_boxes[:, 1:5],  # Extract bounding boxes
+                            "labels": valid_boxes[:, 0].to(torch.int64)  # Extract labels from ground truth
                         })
                     else:
                         # If no valid boxes, add an empty dict with tensors on the correct device
@@ -506,10 +511,9 @@ class yolo(nn.Module):
         results = metric.compute()
         return results['map']
     
-    
     def load(self, weight_path, show_info=True):
         """
-        RT-DETR saved model loading
+        Load YOLO saved model
 
         Parameters:
         - weight_path: Path for the saved weights
