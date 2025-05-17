@@ -1,8 +1,5 @@
 import torch
-import random
-import numpy as np
-import os
-import argparse  # Added argparse for command-line argument parsing
+import argparse
 
 from ObjectDetection import ObjectDetectionClass
 
@@ -12,9 +9,7 @@ class ObjectDetectionTrainer(ObjectDetectionClass):
     """
     def __init__(self, yaml_file_path, pre_weights_path=None):
         super(ObjectDetectionTrainer, self).__init__(yaml_file_path, weights_path=pre_weights_path)  # Call parent's __init__ method
-        self.warm_up_epochs=3 # Warmup epochs for LR WarmUp
-        #self.optimizer=torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=1e-4) # Adam optimizer
-        #self.optimizer=torch.optim.SGD(self.model.parameters(), lr=self.lr, weight_decay=1e-4, momentum=0.9) # SGD optimizer
+        self.warm_up_epochs=3
         self.optimizer=torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=1e-4)  # AdamW optimizer
 
         # Learning rate scheduler (ReduceLROnPlateau)
@@ -49,7 +44,8 @@ class ObjectDetectionTrainer(ObjectDetectionClass):
             num_epochs=self.num_epochs,
             outf=self.saved_outf,
             summary_name=self.summary_name,
-            mixed_precision=True # TODO: Giving nan loss sometimes
+            #mixed_precision=False # TODO: Giving nan loss sometimes
+            mixed_precision=True
         )
 
 
