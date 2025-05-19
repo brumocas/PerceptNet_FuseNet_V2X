@@ -61,14 +61,14 @@ class ObjectDetectionInference(ObjectDetectionClass):
                     filtered_classes.append(predicted_classes[i][mask[i]])
 
                 # Go in each img batch and inference
-                for img, preds, gts in zip(inputs, filtered_bboxes, gts):
+                for img, preds, preds_class, gts in zip(inputs, filtered_bboxes, filtered_classes, gts):
                     print(f"Scene{k}...")
-                    labeled_image = self.view_labels(preds, gts, img[0].cpu().numpy())
+                    labeled_image = self.view_labels(preds, preds_class, gts, img[0].cpu().numpy())
                     # Save the labeled image
                     cv2.imwrite(f"outf/{self.name}/inference/scene_{k}.png", labeled_image)
     
                  
-    def view_labels(self, preds, gts, base_image=None):
+    def view_labels(self, preds, preds_class, gts, base_image=None):
         """
         Visualize preds and gts 2D bounding boxes in the BEV image.
         """
@@ -89,53 +89,43 @@ class ObjectDetectionInference(ObjectDetectionClass):
                 base_image = cv2.cvtColor(base_image, cv2.COLOR_GRAY2BGR)
 
             labeled_image = base_image.copy()
-        
-        
-        # Draw Bounding Boxes & Labels 
-        for xc, yc, w, h in preds:
-            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
-            x_min = int((xc - w / 2) * width)
-            x_max = int((xc + w / 2) * width)
-            y_min = int((yc - h / 2) * height)
-            y_max = int((yc + h / 2) * height)
-            
-            # Draw the ground truth bounding box (Green box)
-            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 0, 255), 2)
-        
-        
-        # Draw Bounding Boxes & Labels 
-        for obj_id, xc, yc, w, h in gts:
-            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
-            x_min = int((xc - w / 2) * width)
-            x_max = int((xc + w / 2) * width)
-            y_min = int((yc - h / 2) * height)
-            y_max = int((yc + h / 2) * height)
-            
-            # Draw the ground truth bounding box (Green box)
-            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)
 
-        """
-        # Draw Bounding Boxes & Labels
-        for xc, yc, w, h in preds:
+
+        # Draw Bounding Boxes & Labels 
+        for class_id, xc, yc, w, h in gts:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
             x_min = int((xc - w / 2) * width)
             x_max = int((xc + w / 2) * width)
             y_min = int((yc - h / 2) * height)
             y_max = int((yc + h / 2) * height)
+
+            # Define color for the bounding box (Green) 
+            color = (0, 255, 0)
             
-            # Draw the prediction bounding box (Red box with dashed line)
-            # Create dashed line effect
-            dash_length = 2
-            for i in range(x_min, x_max, dash_length*2):
-                x_end = min(i + dash_length, x_max)
-                cv2.line(labeled_image, (i, y_min), (x_end, y_min), (0, 0, 255), 1)
-                cv2.line(labeled_image, (i, y_max), (x_end, y_max), (0, 0, 255), 1)
+            # Draw the ground truth bounding box (Green box)
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), color, 2)
+        
+
+        # Draw Bounding Boxes & Labels 
+        for pred, class_id in zip(preds, preds_class):
+            # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
+            xc, yc, w, h = pred
+            x_min = int((xc - w / 2) * width)
+            x_max = int((xc + w / 2) * width)
+            y_min = int((yc - h / 2) * height)
+            y_max = int((yc + h / 2) * height)
+
+            # Define color for the bounding box based on class_id
+            if class_id == 0:
+                color = (0, 0, 255)  # Red for Car
+            elif class_id == 1:
+                color = (128, 0, 128)  # Purple for Pedestrian
+            elif class_id == 2:
+                color = (0, 165, 255) # Red for Truck
             
-            for i in range(y_min, y_max, dash_length*2):
-                y_end = min(i + dash_length, y_max)
-                cv2.line(labeled_image, (x_min, i), (x_min, y_end), (0, 0, 255), 1)
-                cv2.line(labeled_image, (x_max, i), (x_max, y_end), (0, 0, 255), 1)
-        """      
+            # Draw the ground truth bounding box (Green box)
+            cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), color, 2)
+
         return labeled_image
 
 

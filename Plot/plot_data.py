@@ -49,6 +49,7 @@ if __name__ == "__main__":
         "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/Single_Agent_rt-detr.txt",
         "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/PerceptNet-V2X_rt-detr.txt",
         "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/Single_Agent_yolo12.txt",
+        "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/PerceptNet-V2X_yolo12.txt"
         # Add more files if needed
     ]
 

@@ -1,7 +1,4 @@
 import torch
-import random
-import numpy as np
-import os
 import argparse 
 
 from tqdm import tqdm
@@ -13,7 +10,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
     ObjectDetectionEvaluator for multiple datasets and multiple detection models
     """
     def __init__(self, yaml_file_path, weights_path=None):
-        super(ObjectDetectionEvaluator, self).__init__(yaml_file_path, weights_path=weights_path)  # Call parent's __init__ method
+        super(ObjectDetectionEvaluator, self).__init__(yaml_file_path, weights_path=weights_path)
         # Override evaluation seed for stability
         self.seed = 0 
         self.set_seed()
@@ -44,9 +41,6 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
                 
                 # Forward pass
                 bboxes, scores = self.model.forward(inputs)
-
-                print("Bboxes", bboxes)
-                print("Scores", scores)
                 
                 # Ensure scores are tensor of type float
                 scores = scores.float()
@@ -108,9 +102,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
                 # Update metrics
                 metric.update(preds, gts_processed)
                 num_samples += len(inputs)
-                print("Preds", preds)
-                print("Gts", gts_processed)
-                exit()
+                
         # Compute evaluation metrics
         results = metric.compute()
         return {
