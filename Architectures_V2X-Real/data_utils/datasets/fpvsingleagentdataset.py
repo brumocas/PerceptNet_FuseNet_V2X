@@ -142,8 +142,7 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
         # Project 3D Objects to 2D BEV image
         if (len(object_bbx_center_valid) !=0):
             self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
-                                                    final_object_ids, 
-                                                    ego_id)
+                                                    final_object_ids)
         else:
             labels = []
             labels.append((0, 0.0, 0.0, 0.0, 0.0))

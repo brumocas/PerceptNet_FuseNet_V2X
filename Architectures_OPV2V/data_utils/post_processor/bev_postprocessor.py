@@ -23,14 +23,13 @@ class BEVPostprocessor(BasePostprocessor):
         self.labels = None
 
 
-    def project_labels_to_bev(self, object_stack, object_id_stack, ego_id):
+    def project_labels_to_bev(self, object_stack, object_id_stack):
         """
         Projects 3D bounding boxes onto a normalized 2D BEV image
         
         Parameters:
         - object_stack: List of object bounding boxes (N, 7) in (x, y, z, l, w, h, yaw) format.
         - object_id_stack: (N, 1) List of object IDs corresponding to bounding boxes.
-        - ego_id: Ego vehicle ID (to exclude its own bounding box).
         
         Updates:
         - self.labels: Stores normalized 2D bounding boxes in BEV.
@@ -40,7 +39,7 @@ class BEVPostprocessor(BasePostprocessor):
         img_row, img_col = self.image_size  # Define based on BEV image size
 
         # Remove Ego vehicle detections if available
-        object_stack, object_id_stack = self.process_labels(object_stack, object_id_stack, ego_id)
+        object_stack, object_id_stack = self.process_labels(object_stack, object_id_stack)
 
         bev_bboxes = []
         for obj_id, obj in zip(object_id_stack.flatten(), object_stack):
@@ -86,34 +85,34 @@ class BEVPostprocessor(BasePostprocessor):
         self.labels = bev_bboxes
 
 
-    def process_labels(self, object_stack, object_id_stack, ego_id):
+    def process_labels(self, object_stack, object_id_stack, center_threshold=1.5):
         """
-        Remove labels that belong to the ego vehicle and eliminate duplicate detections
+        Remove labels that belong to the ego vehicle and eliminate duplicate detections.
 
         Parameters:
-        - object_stack: List of detected object bounding boxes (N, 7), 
-                        where each bbox is either (x, y, z, l, w, h, yaw) or (x, y, z, h, w, l, yaw).
+        - object_stack: List of detected object bounding boxes (N, 8), 
+                        where each bbox is either (x, y, z, l, w, h, yaw) or (x, y, z, h, w, l, yaw, class).
         - object_id_stack: (N, 1) List of object IDs corresponding to the bounding boxes.
-        - ego_id: (String) Ego vehicle ID.
+        - center_threshold: Distance threshold to consider a bounding box as "centered" (default=1.5 meter)
 
         Returns:
         - filtered_object_stack: Filtered list of unique object bounding boxes.
         - filtered_object_id_stack: Corresponding filtered list of object IDs.
         """
         
-        # Ensure that object_stack is a 2D array (N, 1)
         object_stack = np.vstack(object_stack)
-        # Ensure that object_id_stack is a 2D array (N, 1)
         object_id_stack = np.vstack(object_id_stack)
 
-        # Create a mask to remove the ego vehicle
-        mask = object_id_stack.flatten() != int(ego_id)
-        filtered_object_stack = object_stack[mask]
-        filtered_object_id_stack = object_id_stack[mask]
+        # Remove bounding boxes near the center (assume center is at x=0, y=0)
+        x_coords = object_stack[:, 0]
+        y_coords = object_stack[:, 1]
+        center_mask = np.sqrt((x_coords)**2 + (y_coords)**2) > center_threshold
+        object_stack = object_stack[center_mask]
+        object_id_stack = object_id_stack[center_mask]
 
         # Remove duplicate bounding boxes
-        unique_bboxes, unique_indices = np.unique(filtered_object_stack, axis=0, return_index=True)
-        filtered_object_id_stack = filtered_object_id_stack[unique_indices]  # Keep corresponding unique IDs
+        unique_bboxes, unique_indices = np.unique(object_stack, axis=0, return_index=True)
+        filtered_object_id_stack = object_id_stack[unique_indices]
 
         return unique_bboxes, filtered_object_id_stack
 
