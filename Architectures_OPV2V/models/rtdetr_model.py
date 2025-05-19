@@ -26,6 +26,7 @@ class rtdetr(nn.Module):
         self.nq = nq  # Number of object queries (default: 300)
         self.input_channels = input_channels  # Input image channels (default: 3 for RGB)
         self.predict = predict  # Whether the model is in prediction mode
+        self.conf_thres = conf_thres  # Confidence threshold for predictions
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
         self.extract_features = extract_features # Whether to extract features or not
         self.bev_compressor = bev_compressor # Whether to use BEV compressor or not
@@ -426,7 +427,7 @@ class rtdetr(nn.Module):
                 scores = scores.float()
                 
                 # Filter predictions based on threshold
-                mask = scores > 0.25
+                mask = scores > self.conf_thres
                 mask = mask.squeeze(-1)  # Ensure mask is 2D: [batch, num_boxes]
                 
                 filtered_bboxes, filtered_scores = [], []

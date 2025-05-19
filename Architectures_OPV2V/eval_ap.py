@@ -28,9 +28,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
         Returns:
             dict: Evaluation metrics (mAP at different IoU thresholds).
         """
-        #metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75], iou_type='bbox', extended_summary=False, rec_thresholds=[i / 10 for i in range(11)])
-        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7, 0.75], iou_type='bbox', extended_summary=False)
-        #metric.max_detection_thresholds = [300, 300, 300]  # Set the thresholds for evaluation
+        metric = MeanAveragePrecision(box_format="cxcywh", iou_thresholds=[0.5, 0.7], iou_type='bbox', extended_summary=False)
 
         self.model.set_eval()  # Set the model to evaluation mode
         self.model.predict = True
@@ -112,7 +110,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
             "num_samples": num_samples,
             "mAP": results['map'],
             "mAP_0.5": results['map_50'],
-            "mAP_0.75": results['map_75']
+            "mAP_0.7": (results['map']*2) - results['map_50'],  
         }
 
 
