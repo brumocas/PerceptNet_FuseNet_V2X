@@ -73,8 +73,8 @@ data_augment:
 
 # model params-related
 model:
-  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
-  name: 'Yolo12'
+  name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
+  #name: 'Yolo12'
   #name: 'Yolo11'
   args:
     extract_features: True
