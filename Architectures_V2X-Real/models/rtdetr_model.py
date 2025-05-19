@@ -25,9 +25,11 @@ class rtdetr(nn.Module):
         self.nq = nq  # Number of object queries (default: 300)
         self.input_channels = input_channels  # Input image channels (default: 3 for RGB)
         self.predict = predict  # Whether the model is in prediction mode
+        self.conf_thres = conf_thres  # Confidence threshold for predictions
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
         self.extract_features = extract_features # Whether to extract features or not
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
+        
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -415,7 +417,7 @@ class rtdetr(nn.Module):
                 max_scores, predicted_classes = torch.max(scores, dim=-1)
                 
                 # Filter predictions based on threshold
-                mask = max_scores > 0.25
+                mask = max_scores > self.conf_thres
                 
                 filtered_bboxes, filtered_scores, filtered_classes = [], [], []
                 for i in range(bboxes.shape[0]):  # Loop over batch

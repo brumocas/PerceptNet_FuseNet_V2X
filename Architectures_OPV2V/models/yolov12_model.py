@@ -448,7 +448,7 @@ class yolo(nn.Module):
                 scores = scores.float()
                 
                 # Filter predictions based on threshold
-                mask = scores > 0.25
+                mask = scores > self.conf_thres
                 mask = mask.squeeze(-1)  # Ensure mask is 2D: [batch, num_boxes]
                 
                 filtered_bboxes, filtered_scores = [], []

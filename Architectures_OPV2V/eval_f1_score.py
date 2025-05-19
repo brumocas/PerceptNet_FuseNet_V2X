@@ -300,7 +300,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
             "f1_score@0.7": f1_score_70,
         }
     
-
+    
     def evaluate_all(self):
         """Evaluate train, validation, and test datasets."""
         train_results = None

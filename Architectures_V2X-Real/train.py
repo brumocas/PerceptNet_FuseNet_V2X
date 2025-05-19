@@ -18,7 +18,7 @@ class ObjectDetectionTrainer(ObjectDetectionClass):
             mode = 'max' if self.metric.lower() == 'map' else 'min',
             factor=0.5,
             patience=3,
-            min_lr=1e-6
+            min_lr=1e-5
         )
 
         # Learning rate WarmUp (LinearLR)
