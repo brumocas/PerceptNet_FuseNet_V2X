@@ -52,7 +52,7 @@ class ObjectDetectionInference(ObjectDetectionClass):
                 max_scores, predicted_classes = torch.max(scores, dim=-1)
                 
                 # Filter predictions based on threshold
-                mask = max_scores > 0.25
+                mask = max_scores > self.threshold
                 
                 filtered_bboxes, filtered_scores, filtered_classes = [], [], []
                 for i in range(bboxes.shape[0]):  # Loop over batch

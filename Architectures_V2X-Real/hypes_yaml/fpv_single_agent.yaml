@@ -58,8 +58,8 @@ data_augment:
 
 # model params-related
 model:
-  name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
-  #name: 'Yolo12'
+  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
+  name: 'Yolo12'
   #name: 'Yolo11'
   args:
     extract_features: True
@@ -72,5 +72,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_rt-detr_1_v2x-real' # Training summary name
+    summary_name: 'fpv_single_agent_yolo12_v2x-real' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

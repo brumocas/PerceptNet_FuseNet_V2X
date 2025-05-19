@@ -113,11 +113,12 @@ class yolo(nn.Module):
 
         # YOLO head forward pass
         embed_single = [y[j] for j in self.original_model.model.model[-1].f]
-        x = self.original_model.model.model[-1](embed_single) # x[0]: (x1, y1, x2, y2, conf, class)
+        x = self.original_model.model.model[-1](embed_single)
+        
 
         if self.predict:
             # Run NMS
-            x = non_max_suppression(x, conf_thres=0.001, iou_thres=self.iou_thres, nc=self.nc)
+            x = non_max_suppression(x, conf_thres=self.conf_thres, iou_thres=self.iou_thres, nc=self.nc)
             
             # Get batch size and max detections
             batch_size = len(x)
@@ -453,7 +454,7 @@ class yolo(nn.Module):
                 max_scores, predicted_classes = torch.max(scores, dim=-1)
                 
                 # Filter predictions based on threshold
-                mask = max_scores > 0.25
+                mask = max_scores > self.conf_thres
                 
                 filtered_bboxes, filtered_scores, filtered_classes = [], [], []
                 for i in range(bboxes.shape[0]):  # Loop over batch
