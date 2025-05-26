@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
 # Author: Bruno Costa <up202004966@fe.up.pt>
+
+"""
+Dataset class for 3D lidar data to encoded as 1D Guassian distribution
+"""
+
 import random
 import math
 import numpy as np
@@ -12,7 +17,7 @@ from collections import OrderedDict
 from utils import box_utils
 from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
-from data_utils.pre_processor.PerceptNet_preprocessor import PerceptNetPreprocessor
+from data_utils.pre_processor.g1d_preprocessor import G1DPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
@@ -21,15 +26,15 @@ from hypes_yaml.yaml_utils import *
 from data_utils.augmentor.data_augmentor import DataAugmentor
 
 
-class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
+class G1DEarlyFusionDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under FPV projections ('height_max', 'height_std', 'height_mean', 'front_positive', 'front_negative' or 'side_positive')
-    NOTE: Only the Ego vehicle is used for the detections
+    Dataset for Early Fusion perception under 1D Guassian distribution projections (Max, Mean, Std, Skewness, Kurtosis, Density)
     """
     def __init__(self, params, train=True):
-        super(PerceptNetSingleAgentDataset, self).__init__(params, train)
-        self.pre_processor = PerceptNetPreprocessor(preprocess_params=params['preprocess'], train=train)
+        super(G1DEarlyFusionDataset, self).__init__(params, train)
+        self.pre_processor = G1DPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
+        self.eval_single_agent = False  # Param to test Single Agent using all GTS
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -57,22 +62,37 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
 
         # Process Ego information
         for cav_id, selected_cav_base in base_data_dict.items():
-            # Single Agent, only use ego info
-            if cav_id == ego_id:                
-                selected_cav_processed = self.get_item_single_car(
-                    selected_cav_base,
-                    ego_lidar_pose)
+            # check if the cav is within the communication range with ego
+            distance = \
+                math.sqrt((selected_cav_base['params']['lidar_pose'][0] \
+                           - ego_lidar_pose[0]) ** 2 + (selected_cav_base['params']\
+                                                        ['lidar_pose'][1] - ego_lidar_pose[1]) ** 2)
+            if distance > self.params['max_distance_to_ego']:
+                continue
+            selected_cav_processed = self.get_item_single_car(
+                selected_cav_base,
+                ego_lidar_pose)
+            
+            if not self.eval_single_agent:
                 # all these lidar and object coordinates are projected to ego
                 projected_lidar_stack.append(
                     selected_cav_processed['projected_lidar'])
-                object_stack.append(selected_cav_processed['object_bbx_center'])
-                object_id_stack += selected_cav_processed['object_ids']
+            elif cav_id == ego_id:
+                # all these lidar and object coordinates are projected to ego
+                projected_lidar_stack.append(
+                    selected_cav_processed['projected_lidar'])
+
+            object_stack.append(selected_cav_processed['object_bbx_center'])
+            object_id_stack += selected_cav_processed['object_ids']
 
         # exclude all repetitive objects
         unique_indices = \
             [object_id_stack.index(x) for x in set(object_id_stack)]
         object_stack = np.vstack(object_stack)
         object_stack = object_stack[unique_indices]
+
+        # Store the unique object IDs
+        unique_object_ids = [object_id_stack[i] for i in unique_indices]
 
         # make sure bounding boxes across all frames have the same number
         object_bbx_center = \
@@ -83,10 +103,9 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
 
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
-    
+
         # data augmentation
         if self.train:
-            i = 0
             while True:
                 projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
                     self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
@@ -102,8 +121,7 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
                                                             self.params['preprocess']['cav_lidar_range'],
                                                             self.params['postprocess']['order'],
                                                             return_mask=True)
-                i += 1
-                if (len(object_bbx_center_valid) !=0) or (i > 100):
+                if (len(object_bbx_center_valid) !=0):
                     break
         else:
             projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
@@ -120,12 +138,14 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
                                                         self.params['preprocess']['cav_lidar_range'],
                                                         self.params['postprocess']['order'],
                                                         return_mask=True)
-        
-        # Update mask and bounding boxes
+                                                    
         mask[object_bbx_center_valid.shape[0]:] = 0
-        object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
+        object_bbx_center[:object_bbx_center_valid.shape[0]] = \
+            object_bbx_center_valid
         object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
-        unique_indices = list(np.array(unique_indices)[range_mask])
+
+        # Get the final object IDs based on the range mask
+        final_object_ids = [unique_object_ids[i] for i in range(len(range_mask)) if range_mask[i]]
 
         # Project 3D LiDAR data to 2D BEV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
@@ -133,18 +153,16 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
         # Project 3D Objects to 2D BEV image
         if (len(object_bbx_center_valid) !=0):
             self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
-                                                        np.array(object_id_stack)[range_mask], 
-                                                        ego_id)
+                                                    final_object_ids)
         else:
             labels = []
             labels.append((0, 0.0, 0.0, 0.0, 0.0))
             # Add a label with zeros
             self.post_processor.labels = labels
-            
 
-        # Return Scene FPV data
+        # Return Scene TPV data
         processed_data_dict['ego'].update(
-            {'fpv_dict': self.pre_processor.input,
+            {'g1d_dict': self.pre_processor.input,
              'label_dict': self.post_processor.labels})
 
         return processed_data_dict
@@ -195,7 +213,7 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for FPV data and labels.
+        Custom collate function for batching GBEV data and labels.
 
         Parameters:
         - batch: List of dataset samples.
@@ -205,16 +223,16 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
         """
         output_dict = {'ego': {}}
         
-        fpv_list = []
+        g1d_list = []
         label_list = []
 
         for sample in batch:
             ego_data = sample['ego']
-            fpv_list.append(ego_data['fpv_dict'])
+            g1d_list.append(ego_data['g1d_dict'])
             label_list.append(ego_data['label_dict'])
 
-        # Convert fpv_list into a tensor
-        fpv_batch = torch.from_numpy(np.array(fpv_list)) if isinstance(fpv_list[0], np.ndarray) else torch.stack(fpv_list)
+        # Convert rv_list into a tensor
+        g1d_batch = torch.from_numpy(np.array(g1d_list)) if isinstance(g1d_list[0], np.ndarray) else torch.stack(g1d_list)
 
         # Ensure label_list elements are converted to tensors correctly
         if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
@@ -226,21 +244,42 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
             label_batch = torch.stack(label_list)
         except RuntimeError:
             # Labels have varying sizes; pad to the max size in the batch
-            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
-            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
+            max_shape = []
+            # Get the maximum size for each dimension
+            for dim_idx in range(max(lbl.ndim for lbl in label_list)):
+                max_dim = max((lbl.shape[dim_idx] if dim_idx < lbl.ndim else 0) for lbl in label_list)
+                max_shape.append(max_dim)
+            
+            # Ensure no dimensions are zero
+            max_shape = [max(1, dim) for dim in max_shape]
+            
+            # Create zero-padded tensor
+            label_batch = torch.zeros((len(label_list), *max_shape), dtype=torch.float32)
+            
             for i, lbl in enumerate(label_list):
-                slices = tuple(slice(0, s) for s in lbl.shape)
-                label_batch[i][slices] = lbl  # Copy data into the padded tensor
+                # Handle the case where a label might have fewer dimensions
+                if lbl.numel() > 0:  # Only try to copy if the tensor is not empty
+                    # Create slices that match the actual shape of the label
+                    slices = tuple(slice(0, min(s, max_shape[idx])) for idx, s in enumerate(lbl.shape))
+                    # Create the destination slices in the padded tensor
+                    dest_slices = (i,) + slices
+                    # Copy the data, reshaping if necessary
+                    if len(slices) < len(max_shape):
+                        # Reshape lbl to match the expected dimensions
+                        new_shape = lbl.shape + (1,) * (len(max_shape) - len(slices))
+                        label_batch[dest_slices] = lbl.reshape(new_shape)
+                    else:
+                        label_batch[dest_slices] = lbl
 
         # Store batched data in output dictionary
-        output_dict['ego'].update({'fpv_dict': fpv_batch, 'label_dict': label_batch})
+        output_dict['ego'].update({'g1d_dict': g1d_batch, 'label_dict': label_batch})
 
         return output_dict
 
 
     def visualize(self, idx, outf):
         """
-        Saves an image of the FPV input and labels from a given dataset index.
+        Saves an image of the GBEV input and labels from a given dataset index.
 
         Parameters:
         - idx: Index of the dataset sample.
@@ -249,8 +288,8 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
 
         # Retrieve the Range-View input and labels
         ego_data = self.__getitem__(idx)['ego']
-        fpv_input = ego_data['fpv_dict']
-        fpv_labels = ego_data['label_dict']
+        g1d_input = ego_data['g1d_dict']
+        g1d_labels = ego_data['label_dict']
 
         # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
@@ -259,28 +298,36 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
         name = f"scene_{idx}"
 
         # Visualize and save labels
-        self.view_labels(fpv_labels, fpv_input[0], outf=os.path.join(outf, "label/"), name=name)
+        self.view_labels(g1d_labels, g1d_input[0], outf=os.path.join(outf, "label/"), name=name)
 
-        # View hEight map and save
-        self.pre_processor.view_map('height_max', outf=os.path.join(outf, "height_max/"), name=name)
-        self.pre_processor.view_map('height_std', outf=os.path.join(outf, "height_std/"), name=name)
-        self.pre_processor.view_map('height_mean', outf=os.path.join(outf, "height_mean/"), name=name)
+        # View height map and save
+        self.pre_processor.view_map('Max', outf=os.path.join(outf, "max/"), name=name)
 
-        # View front map and save
-        self.pre_processor.view_map('front_positive', outf=os.path.join(outf, "front_positive/"), name=name)
-        self.pre_processor.view_map('front_negative', outf=os.path.join(outf, "front_negative/"), name=name)
+        # View intensity map and save
+        self.pre_processor.view_map('Mean', outf=os.path.join(outf, "mean/"), name=name)
 
-        # View side map and save
-        self.pre_processor.view_map('side_positive', outf=os.path.join(outf, "side_positive/"), name=name)
-        self.pre_processor.view_map('side_negative', outf=os.path.join(outf, "side_negative/"), name=name)
+        # View range map and save
+        self.pre_processor.view_map('Std', outf=os.path.join(outf, "std/"), name=name)
+
+        # View height map and save
+        self.pre_processor.view_map('Skew', outf=os.path.join(outf, "skew/"), name=name)
+
+        # View intensity map and save
+        self.pre_processor.view_map('Kurtosis', outf=os.path.join(outf, "kurtosis/"), name=name)
+
+        # View range map and save
+        self.pre_processor.view_map('Density', outf=os.path.join(outf, "density/"), name=name)
+
+        # View mask 
+        self.pre_processor.view_mask(outf=os.path.join(outf, "mask/"), name=name)
 
 
-    def view_labels(self, bev_labels, bev_map=None, outf="outf", name=None):
+    def view_labels(self, g1d_labels, bev_map=None, outf="outf", name=None):
         """
-        Saves an image of the BEV label from a given map.
+        Saves an image of the GBEV label from a given map.
 
         Parameters:
-        - bev_labels: (N, 5) Array with the BEV map labels.
+        - g1d_labels: (N, 5) Array with the bev map labels.
         - bev_map: Optional base image for visualization. If None, a black background is used.
         - outf: Output folder.
         - name: Labeled map save name.
@@ -296,14 +343,16 @@ class PerceptNetSingleAgentDataset(basedataset.BaseDataset):
             # Convert BEV image to uint8 for visualization
             bev_map = np.copy(bev_map)  # Ensure modification doesn't affect original input
 
-            # Scale from 0 to 255
-            bev_map_normalized = (bev_map * 255).astype(np.uint8)
+            # Normalize data for better visualization
+            min_val = np.min(bev_map)
+            max_val = np.max(bev_map)
+            bev_map_normalized = ((bev_map - min_val)/(max_val - min_val) * 255).astype(np.uint8)
 
             # Get map image with gradient applied
             labeled_image = self.apply_gradient_map(bev_map_normalized)  # Use labeled_image instead of gradient_map
 
         # Draw Bounding Boxes & Labels
-        for obj_id, xc, yc, w, h in bev_labels:
+        for obj_id, xc, yc, w, h in g1d_labels:
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
             x_min = int((xc - w / 2) * self.post_processor.width)
             x_max = int((xc + w / 2) * self.post_processor.width)
