@@ -13,8 +13,8 @@ from data_utils.datasets.gbevsingleagentdataset import GBEVSingleAgentDataset
 from data_utils.datasets.gbevearlyfusiondataset import GBEVEarlyFusionDataset
 from data_utils.datasets.hpvsingleagentdataset import HPVSingleAgentDataset
 from data_utils.datasets.hpvearlyfusiondataset import HPVEarlyFusionDataset
-from data_utils.datasets.PerceptNetearlyfusiondataset import PerceptNetEarlyFusionDataset
-from data_utils.datasets.PerceptNetsingleagentdataset import PerceptNetSingleAgentDataset
+from data_utils.datasets.g1dearlyfusiondataset import G1DEarlyFusionDataset
+from data_utils.datasets.g1dsingleagentdataset import G1DSingleAgentDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -130,10 +130,10 @@ class ObjectDetectionClass(object):
             self.dataset = HPVSingleAgentDataset
         elif self.name == "hpv_early_fusion":
             self.dataset = HPVEarlyFusionDataset
-        elif self.name == "PerceptNet_single_agent":
-            self.dataset = PerceptNetSingleAgentDataset
-        elif self.name == "PerceptNet_early_fusion":
-            self.dataset = PerceptNetEarlyFusionDataset
+        elif self.name == "g1d_single_agent":
+            self.dataset = G1DSingleAgentDataset
+        elif self.name == "g1d_early_fusion":
+            self.dataset = G1DEarlyFusionDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")
     

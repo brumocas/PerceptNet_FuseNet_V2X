@@ -44,12 +44,13 @@ def save_combined_plot(all_train_losses, all_val_metrics, file_labels, dataset_n
     plt.close()
 
 if __name__ == "__main__":
-    dataset = "OPV2V"
+    #dataset = "OPV2V"
+    dataset = "V2X-Real"
     log_files = [
-        "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/Single_Agent_rt-detr.txt",
-        "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/PerceptNet-V2X_rt-detr.txt",
-        "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/Single_Agent_yolo12.txt",
-        "/home/bruno/Workspace/Master/MscDissertation/Plot/logs/PerceptNet-V2X_yolo12.txt"
+        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/Single_Agent_rt-detr.txt",
+        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/PerceptNet-V2X_rt-detr.txt",
+        #f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/Single_Agent_yolo12.txt",
+        #f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/PerceptNet-V2X_yolo12.txt"
         # Add more files if needed
     ]
 

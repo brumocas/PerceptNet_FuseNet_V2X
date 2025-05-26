@@ -8497,7 +8497,7 @@ Epoch 5/30 [Training]: 100%|█████████▉| 845/846 [17:54<00:00
 Epoch 5/30 [Training]: 100%|█████████▉| 845/846 [17:55<00:00,  1.33it/s, loss=8.18]
 Epoch 5/30 [Training]: 100%|██████████| 846/846 [17:55<00:00,  1.48it/s, loss=8.18]
 Epoch 5/30 [Training]: 100%|██████████| 846/846 [17:55<00:00,  1.27s/it, loss=8.18]
-Train Loss: 15.9027 | Val Metric: 0.8756
+Train Loss: 15.9027 | Val Metric: 0.9022
 ROP learning rate: [0.0009999999999999998]
 Best model saved :)
 
