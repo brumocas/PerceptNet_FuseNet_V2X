@@ -29,6 +29,7 @@ def save_combined_plot(all_train_losses, all_val_metrics, file_labels, dataset_n
     plt.title(f'Training Loss - {dataset_name}')
     plt.xlabel('Epoch')
     plt.ylabel('Loss')
+    plt.grid(True)
     plt.legend()
 
     # Subplot 2: Validation Metric
@@ -41,6 +42,7 @@ def save_combined_plot(all_train_losses, all_val_metrics, file_labels, dataset_n
         plt.ylabel('AP@0.5')
     elif dataset_name == "V2X-Real":
         plt.ylabel('mAP@0.3')
+    plt.grid(True)
     plt.legend()
 
     plt.tight_layout()
