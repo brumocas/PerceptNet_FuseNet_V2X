@@ -11,3 +11,4 @@ runs_server/
 .venv_2/
 samples/
 *.png
+logs/
