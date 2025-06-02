@@ -38203,7 +38203,7 @@ Epoch 29/30 [Training]:  10%|█         | 68/677 [01:32<13:26,  1.32s/it, loss=
 Epoch 29/30 [Training]:  10%|█         | 69/677 [01:32<12:13,  1.21s/it, loss=6.52]
 Epoch 29/30 [Training]:  10%|█         | 69/677 [01:33<12:13,  1.21s/it, loss=6.21]
 Epoch 29/30 [Training]:  10%|█         | 70/677 [01:33<11:19,  1.12s/it, loss=6.21]
-Train Loss: 6.4653 | Val Metric: 0.8583
+Train Loss: 6.4552 | Val Metric: 0.8583
 ROP learning rate: [6.249999999999999e-05]
-Train Loss: 6.4653 | Val Metric: 0.8583
+Train Loss: 6.4752 | Val Metric: 0.8583
 ROP learning rate: [6.249999999999999e-05]

@@ -49228,28 +49228,6 @@ Epoch 29/30 [Training]: 100%|██████████| 846/846 [17:35<00:0
 Epoch 29/30 [Training]: 100%|██████████| 846/846 [17:35<00:00,  1.25s/it, loss=8.76]
 Train Loss: 13.6196 | Val Metric: 0.8085
 ROP learning rate: [1.5624999999999997e-05]
-Train Loss: 13.6196 | Val Metric: 0.8085
-ROP learning rate: [1.5624999999999997e-05]
-
-Epoch 30/30 [Training]:   0%|          | 0/846 [00:00<?, ?it/s]Exception in thread Thread-1:
-Traceback (most recent call last):
-  File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
-    self.run()
-  File "/home/up202004966/venv/lib/python3.12/site-packages/tensorboard/summary/writer/event_file_writer.py", line 244, in run
-    self._run()
-  File "/home/up202004966/venv/lib/python3.12/site-packages/tensorboard/summary/writer/event_file_writer.py", line 275, in _run
-    self._record_writer.write(data)
-  File "/home/up202004966/venv/lib/python3.12/site-packages/tensorboard/summary/writer/record_writer.py", line 40, in write
-    self._writer.write(header + header_crc + data + footer_crc)
-  File "/home/up202004966/venv/lib/python3.12/site-packages/tensorboard/compat/tensorflow_stub/io/gfile.py", line 775, in write
-    self.fs.append(self.filename, file_content, self.binary_mode)
-  File "/home/up202004966/venv/lib/python3.12/site-packages/tensorboard/compat/tensorflow_stub/io/gfile.py", line 167, in append
-    self._write(filename, file_content, "ab" if binary_mode else "a")
-  File "/home/up202004966/venv/lib/python3.12/site-packages/tensorboard/compat/tensorflow_stub/io/gfile.py", line 171, in _write
-    with io.open(filename, mode, encoding=encoding) as f:
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-FileNotFoundError: [Errno 2] No such file or directory: b'runs//fpv_early_fusion_yolo12/events.out.tfevents.1747473312.compute01.1085070.0'
-
 Epoch 30/30 [Training]:   0%|          | 0/846 [00:18<?, ?it/s, loss=14.1]
 Epoch 30/30 [Training]:   0%|          | 1/846 [00:18<4:13:34, 18.01s/it, loss=14.1]
 Epoch 30/30 [Training]:   0%|          | 1/846 [00:19<4:13:34, 18.01s/it, loss=13.6]
@@ -49318,3 +49296,5 @@ Epoch 30/30 [Training]:   4%|▍         | 32/846 [00:56<11:19,  1.20it/s, loss=
 Epoch 30/30 [Training]:   4%|▍         | 33/846 [00:56<12:12,  1.11it/s, loss=14.6]
 Epoch 30/30 [Training]:   4%|▍         | 33/846 [00:58<12:12,  1.11it/s, loss=12.8]
 Epoch 30/30 [Training]:   4%|▍         | 34/846 [00:58<17:19,  1.28s/it, loss=12.8]
+Train Loss: 13.6196 | Val Metric: 0.8085
+ROP learning rate: [1.5624999999999997e-05]

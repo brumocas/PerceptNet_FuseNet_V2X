@@ -1588,7 +1588,9 @@ Train Loss: 14.8551 | Val Metric: 0.7381
 WU learning rate: [0.0006666666666666666]
 Best model saved :)
 
-Epoch 2/30 [Training]:   0%|          | 0/786 [00:00<?, ?it/s]
+Epoch 2/30 [Training]:   0%|          | 0/786 [00:00<?, ?it/s]/home/up202004966/AD_Repo/Architectures_V2X-Real/data_utils/augmentor/augment_utils.py:91: RuntimeWarning: overflow encountered in multiply
+  points[:, :3] *= noise_scale
+
 Epoch 2/30 [Training]:   0%|          | 0/786 [00:38<?, ?it/s, loss=17]
 Epoch 2/30 [Training]:   0%|          | 1/786 [00:38<8:27:13, 38.77s/it, loss=17]
 Epoch 2/30 [Training]:   0%|          | 1/786 [00:39<8:27:13, 38.77s/it, loss=15.3]
