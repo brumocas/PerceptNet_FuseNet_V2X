@@ -342,9 +342,12 @@ class G1DPreprocessor(BasePreprocessor):
                 "max": {"min": H1, "max": H2}, 
                 "mean": {"min": H1, "max": H2},
                 "std": {"min": 0.0, "max": (H2 - H1)/2},
-                "skew": {"min": 0.0, "max": 3},
-                "kurtosis": {"min": 0.0, "max": 5},
-                "density": {"min": 1.0, "max": 500}
+                "skew": {"min": 0.0, "max": 7.995}, 
+                "kurtosis": {"min": 0.0, "max": 125.54}, 
+                "density": {"min": 1.0, "max": 822}, 
+                #"skew": {"min": 0.0, "max": 3}, 
+                #"kurtosis": {"min": 0.0, "max": 5}, 
+                #"density": {"min": 1.0, "max": 500}
         }
 
 
