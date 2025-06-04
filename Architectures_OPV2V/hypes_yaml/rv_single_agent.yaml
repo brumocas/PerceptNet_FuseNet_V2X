@@ -1,14 +1,14 @@
 name: rv_single_agent
 # OPV2V Dataset
-#root_dir: "../Datasets/OPV2V/train"
-#validate_dir: "../Datasets/OPV2V/validate"
-#test_dir: "../Datasets/OPV2V/test"
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
-root_dir: "/data/v2x/OPV2V/train"
-validate_dir: "/data/v2x/OPV2V/validate"
-test_dir: "/data/v2x/OPV2V/test"
+#root_dir: "/data/v2x/OPV2V/train"
+#validate_dir: "/data/v2x/OPV2V/validate"
+#test_dir: "/data/v2x/OPV2V/test"
 #test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
@@ -43,6 +43,7 @@ preprocess:
     #azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
     width: &width 640  # Width of the range image
     height: &height  64 # Height of the range image (number of LiDAR channels)
+    aux_height: &aux_height  640 # Height of the final range image
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 
@@ -58,6 +59,7 @@ postprocess:
     #azimuth_resolution: *azimuth_resolution
     width: *width
     height: *height
+    aux_height: *aux_height
   cav_lidar_range: *cav_lidar
   order: *order
   max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
@@ -73,22 +75,24 @@ data_augment:
     WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
 
   - NAME: random_world_scaling
-    WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
-    #WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
 
 
 # model params-related
 model:
   name: 'RT-DETR'
+  #name: 'Yolo12'
+  #name: 'Yolo11'
   args:
     num_classes: 1 # Model number of classes
     num_channels: 2 # Input model number of channels
-    metric: 'map' # Eval metric used for training ('map' or 'loss')
-    seed: 42 # Random seed
-    batch_size: 16 # Batch size
-    num_workers: 16 # Dataloader number of workers
+    metric: 'loss' # Eval metric used for training ('map' or 'loss')
+    seed: 1 # Random seed
+    batch_size: 1 # Batch size
+    num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'rv_train_42' # Training summary name
-    saved_outf: 'runs_server/' # Output for the saved model 
+    summary_name: 'rv_single_agent_rt-detr_1' # Training summary name
+    saved_outf: 'runs_local/' # Output for the saved model 
