@@ -19,6 +19,7 @@ class RVPostprocessor(BasePostprocessor):
         self.fov_down = self.params['args']['fov_down']
         #self.azimuth_resolution = self.params['args']['azimuth_resolution']
         self.height = self.params['args']['height']
+        self.aux_height = self.params['args']['height']
         self.lidar_range = self.params['cav_lidar_range']
         self.width = self.params['args']['width']
         self.order = self.params['order']

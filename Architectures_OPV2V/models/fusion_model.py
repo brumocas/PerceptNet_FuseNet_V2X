@@ -1,25 +1,32 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from models.utils.channel_attention_block import FusionTransformer
 from models.utils.feature_extractor_block import FeatureExtractor
+
 
 class FusionModel(nn.Module):
     def __init__(self):
         super(FusionModel, self).__init__()
         # Feature Extractor
         self.feature_extractor = FeatureExtractor(in_channels=4)
+        # Fusion Transformer
+        self.transformer = FusionTransformer(in_channels=6, embed_dim=256, patch_size=16, n_head=4, n_layers=1, image_size=800)
         
     def forward(self, x):
-        # x: [B, C=6, H, W] => [bev_max, bev_std, front, back, right, left]
-
-        # Extract individual parts
-        x_bev = x[:, :2, :, :]              # Channels 0–1: BEV inputs
-        x_views = x[:, 2:6, :, :]      # Channels 2–5: Front & Back Right & Left
-
         # Extract features
-        x_features_views = self.feature_extractor(x_views)
+        x = self.feature_extractor(x)
+        # Pass through the attention block
+        x = self.transformer(x)
+        return x
+    
 
-        # Concatenate: BEV + front/back + right/left → [B, 6, H, W]
-        x_combined = torch.cat((x_bev, x_features_views), dim=1)
+# ----------------- Usage -----------------
+if __name__ == "__main__":
+    model = FusionModel()
+    input_tensor = torch.randn(2, 6, 800, 800)  # batch of 2
+    output = model(input_tensor)
+    print("Output shape:", output.shape)  # expect [2, 6, 800, 800]
 
-        return x_combined
+    num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"Number of parameters: {num_params/1e6} (M)")

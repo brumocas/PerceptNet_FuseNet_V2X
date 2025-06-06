@@ -258,10 +258,10 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         cv2.imwrite(os.path.join(outf, f"intensity/{name}.png"), intensity_img)
 
         # Visualize and save labels
-        #range_labels = self.view_labels(rv_labels, rv_input[0])
+        range_labels = self.view_labels(rv_input[0])
 
-        #if isinstance(range_labels, np.ndarray):
-        #    cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), range_labels)
+        if isinstance(range_labels, np.ndarray):
+            cv2.imwrite(os.path.join(outf, f"labels/{name}.png"), range_labels)
 
     
     @staticmethod
@@ -331,8 +331,8 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
             # Convert normalized center-format (xc, yc, w, h) back to (x_min, y_min, x_max, y_max)
             x_min = int((xc - w / 2) * self.post_processor.width)
             x_max = int((xc + w / 2) * self.post_processor.width)
-            y_min = int((yc - h / 2) * self.post_processor.height)
-            y_max = int((yc + h / 2) * self.post_processor.height)
+            y_min = int((yc - h / 2) * self.post_processor.aux_height)
+            y_max = int((yc + h / 2) * self.post_processor.aux_height)
 
             # Draw the original bounding box (Green box)
             cv2.rectangle(labeled_image, (x_min, y_min), (x_max, y_max), (0, 255, 0), 1)

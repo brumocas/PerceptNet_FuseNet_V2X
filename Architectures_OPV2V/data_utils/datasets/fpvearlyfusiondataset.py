@@ -187,9 +187,13 @@ class FPVEarlyFusionDataset(basedataset.BaseDataset):
         selected_cav_processed = {}
 
         # calculate the transformation matrix
+        """ 
         transformation_matrix = \
             x1_to_x2(selected_cav_base['params']['lidar_pose'],
                      ego_pose)
+        """
+        transformation_matrix = selected_cav_base['params']['transformation_matrix']
+        
 
         # retrieve objects under ego coordinates
         object_bbx_center, object_bbx_mask, object_ids = \

@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Gaussian Birds Eye View (GBEV) single agent
+Dataset class for Full-Perspective-View (FPV) single agent
 """
 
 import random
@@ -17,7 +17,7 @@ from collections import OrderedDict
 from utils import box_utils
 from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
-from data_utils.pre_processor.gbev_preprocessor import GBEVPreprocessor
+from data_utils.pre_processor.rgbev_preprocessor import RBEVPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
@@ -26,16 +26,15 @@ from hypes_yaml.yaml_utils import *
 from data_utils.augmentor.data_augmentor import DataAugmentor
 
 
-class GBEVSingleAgentDataset(basedataset.BaseDataset):
+class RBEVSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under GBEV projections (height_max, height_mean, height_std)
+    Dataset for Single Agent perception under FPV projections ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive')
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
-        super(GBEVSingleAgentDataset, self).__init__(params, train)
-        self.pre_processor = GBEVPreprocessor(preprocess_params=params['preprocess'], train=train)
+        super(RBEVSingleAgentDataset, self).__init__(params, train)
+        self.pre_processor = RBEVPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
-
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -89,9 +88,10 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
 
         # convert list to numpy array, (N, 4)
         projected_lidar_stack = np.vstack(projected_lidar_stack)
-
+    
         # data augmentation
         if self.train:
+            i = 0
             while True:
                 projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
                     self.augment(np.copy(projected_lidar_stack), np.copy(object_bbx_center), np.copy(mask))
@@ -107,7 +107,8 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
                                                             self.params['preprocess']['cav_lidar_range'],
                                                             self.params['postprocess']['order'],
                                                             return_mask=True)
-                if (len(object_bbx_center_valid) !=0):
+                i += 1
+                if (len(object_bbx_center_valid) !=0) or (i > 100):
                     break
         else:
             projected_lidar_stack_aug, object_bbx_center_aug, mask_aug = \
@@ -137,17 +138,17 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
         # Project 3D Objects to 2D BEV image
         if (len(object_bbx_center_valid) !=0):
             self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
-                                                        np.array(object_id_stack)[range_mask], 
-                                                        ego_id)
+                                                        np.array(object_id_stack)[range_mask])
         else:
             labels = []
             labels.append((0, 0.0, 0.0, 0.0, 0.0))
             # Add a label with zeros
             self.post_processor.labels = labels
             
-        # Return Scene Range-View (RV) data
+
+        # Return Scene FPV data
         processed_data_dict['ego'].update(
-            {'gbev_dict': self.pre_processor.input,
+            {'fpv_dict': self.pre_processor.input,
              'label_dict': self.post_processor.labels})
 
         return processed_data_dict
@@ -198,7 +199,7 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
 
     def collate_batch(self, batch):
         """
-        Custom collate function for batching GBEV data and labels.
+        Custom collate function for FPV data and labels.
 
         Parameters:
         - batch: List of dataset samples.
@@ -208,16 +209,16 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
         """
         output_dict = {'ego': {}}
         
-        gbev_list = []
+        fpv_list = []
         label_list = []
 
         for sample in batch:
             ego_data = sample['ego']
-            gbev_list.append(ego_data['gbev_dict'])
+            fpv_list.append(ego_data['fpv_dict'])
             label_list.append(ego_data['label_dict'])
 
-        # Convert bev_list into a tensor
-        gbev_batch = torch.from_numpy(np.array(gbev_list)) if isinstance(gbev_list[0], np.ndarray) else torch.stack(gbev_list)
+        # Convert fpv_list into a tensor
+        fpv_batch = torch.from_numpy(np.array(fpv_list)) if isinstance(fpv_list[0], np.ndarray) else torch.stack(fpv_list)
 
         # Ensure label_list elements are converted to tensors correctly
         if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
@@ -236,14 +237,14 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
                 label_batch[i][slices] = lbl  # Copy data into the padded tensor
 
         # Store batched data in output dictionary
-        output_dict['ego'].update({'gbev_dict': gbev_batch, 'label_dict': label_batch})
+        output_dict['ego'].update({'fpv_dict': fpv_batch, 'label_dict': label_batch})
 
         return output_dict
 
 
     def visualize(self, idx, outf):
         """
-        Saves an image of the GBEV input and labels from a given dataset index.
+        Saves an image of the FPV input and labels from a given dataset index.
 
         Parameters:
         - idx: Index of the dataset sample.
@@ -252,8 +253,8 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
 
         # Retrieve the Range-View input and labels
         ego_data = self.__getitem__(idx)['ego']
-        gbev_input = ego_data['gbev_dict']
-        gbev_labels = ego_data['label_dict']
+        fpv_input = ego_data['fpv_dict']
+        fpv_labels = ego_data['label_dict']
 
         # Ensure output directory exists
         os.makedirs(outf, exist_ok=True)
@@ -262,27 +263,27 @@ class GBEVSingleAgentDataset(basedataset.BaseDataset):
         name = f"scene_{idx}"
 
         # Visualize and save labels
-        self.view_labels(gbev_labels, gbev_input[6], outf=os.path.join(outf, "label/"), name=name)
+        self.view_labels(fpv_labels, fpv_input[0], outf=os.path.join(outf, "label/"), name=name)
 
-        # View height map and save
-        self.pre_processor.view_map('max', outf=os.path.join(outf, "max/"), name=name)
+        # View hEight map and save
+        self.pre_processor.view_map('height_max', outf=os.path.join(outf, "height_max/"), name=name)
+        self.pre_processor.view_map('height_std', outf=os.path.join(outf, "height_std/"), name=name)
 
-        # View intensity map and save
-        self.pre_processor.view_map('mean', outf=os.path.join(outf, "mean/"), name=name)
+        # View front map and save
+        self.pre_processor.view_map('front_positive', outf=os.path.join(outf, "front_positive/"), name=name)
+        self.pre_processor.view_map('front_negative', outf=os.path.join(outf, "front_negative/"), name=name)
 
-        # View range map and save
-        self.pre_processor.view_map('std', outf=os.path.join(outf, "std/"), name=name)
-
-        # View mask 
-        self.pre_processor.view_mask(outf=os.path.join(outf, "mask/"), name=name)
+        # View side map and save
+        self.pre_processor.view_map('side_positive', outf=os.path.join(outf, "side_positive/"), name=name)
+        self.pre_processor.view_map('side_negative', outf=os.path.join(outf, "side_negative/"), name=name)
 
 
     def view_labels(self, bev_labels, bev_map=None, outf="outf", name=None):
         """
-        Saves an image of the GBEV label from a given map.
+        Saves an image of the BEV label from a given map.
 
         Parameters:
-        - bev_labels: (N, 5) Array with the GBEV map labels.
+        - bev_labels: (N, 5) Array with the BEV map labels.
         - bev_map: Optional base image for visualization. If None, a black background is used.
         - outf: Output folder.
         - name: Labeled map save name.

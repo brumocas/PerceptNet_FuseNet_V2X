@@ -1,160 +1,138 @@
 import torch
-from torch import nn
+import torch.nn as nn
+import torch.nn.functional as F
+import math
 
-from einops import rearrange
-from einops.layers.torch import Rearrange
-
-# helpers
-
-def pair(t):
-    return t if isinstance(t, tuple) else (t, t)
-
-def posemb_sincos_2d(h, w, dim, temperature: int = 10000, dtype = torch.float32):
-    y, x = torch.meshgrid(torch.arange(h), torch.arange(w), indexing="ij")
-    assert (dim % 4) == 0, "feature dimension must be multiple of 4 for sincos emb"
-    omega = torch.arange(dim // 4) / (dim // 4 - 1)
-    omega = 1.0 / (temperature ** omega)
-
-    y = y.flatten()[:, None] * omega[None, :]
-    x = x.flatten()[:, None] * omega[None, :]
-    pe = torch.cat((x.sin(), x.cos(), y.sin(), y.cos()), dim=1)
-    return pe.type(dtype)
-
-# classes
-
-class FeedForward(nn.Module):
-    def __init__(self, dim, hidden_dim):
+# ----------- Patch Embedding -----------
+class PatchEmbedding(nn.Module):
+    def __init__(self, in_channels, embed_dim, patch_size, image_size):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.LayerNorm(dim),
-            nn.Linear(dim, hidden_dim),
-            nn.GELU(),
-            nn.Linear(hidden_dim, dim),
-        )
-    def forward(self, x):
-        return self.net(x)
+        self.patch_size = patch_size
+        self.image_size = image_size
+        self.grid_size = image_size // patch_size  # e.g. 800//16=50
+        self.num_patches = self.grid_size ** 2
 
-class Attention(nn.Module):
-    def __init__(self, dim, heads = 8, dim_head = 64):
-        super().__init__()
-        inner_dim = dim_head *  heads
-        self.heads = heads
-        self.scale = dim_head ** -0.5
-        self.norm = nn.LayerNorm(dim)
-
-        self.attend = nn.Softmax(dim = -1)
-
-        self.to_qkv = nn.Linear(dim, inner_dim * 3, bias = False)
-        self.to_out = nn.Linear(inner_dim, dim, bias = False)
+        self.proj = nn.Conv2d(in_channels, embed_dim, kernel_size=patch_size, stride=patch_size)
+        self.pos_embed = nn.Parameter(torch.zeros(1, self.num_patches, embed_dim))
+        nn.init.trunc_normal_(self.pos_embed, std=0.02)
 
     def forward(self, x):
-        x = self.norm(x)
+        # x: [B, C, H, W]
+        x = self.proj(x)  # [B, embed_dim, H/P, W/P]
+        B, C, H, W = x.shape
+        x = x.flatten(2).transpose(1, 2)  # [B, N, C]
+        x = x + self.pos_embed  # add positional embedding
+        return x, (H, W)
 
-        qkv = self.to_qkv(x).chunk(3, dim = -1)
-        q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h = self.heads), qkv)
-
-        dots = torch.matmul(q, k.transpose(-1, -2)) * self.scale
-
-        attn = self.attend(dots)
-
-        out = torch.matmul(attn, v)
-        out = rearrange(out, 'b h n d -> b n (h d)')
-        return self.to_out(out)
-
-class Transformer(nn.Module):
-    def __init__(self, dim, depth, heads, dim_head, mlp_dim):
+# ----------- Multi-Head Self Attention -----------
+class MSA(nn.Module):
+    def __init__(self, n_embd, n_head, attn_pdrop=0.0, resid_pdrop=0.0):
         super().__init__()
-        self.norm = nn.LayerNorm(dim)
-        self.layers = nn.ModuleList([])
-        for _ in range(depth):
-            self.layers.append(nn.ModuleList([
-                Attention(dim, heads = heads, dim_head = dim_head),
-                FeedForward(dim, mlp_dim)
-            ]))
+        assert n_embd % n_head == 0
+        self.n_head = n_head
+        self.head_dim = n_embd // n_head
+
+        self.key = nn.Linear(n_embd, n_embd)
+        self.query = nn.Linear(n_embd, n_embd)
+        self.value = nn.Linear(n_embd, n_embd)
+
+        self.attn_drop = nn.Dropout(attn_pdrop)
+        self.resid_drop = nn.Dropout(resid_pdrop)
+        self.proj = nn.Linear(n_embd, n_embd)
+
     def forward(self, x):
-        for attn, ff in self.layers:
-            x = attn(x) + x
-            x = ff(x) + x
-        return self.norm(x)
+        B, T, C = x.size()
 
+        k = self.key(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)  # (B, nh, T, hs)
+        q = self.query(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+        v = self.value(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
 
-class ChannelAttention(nn.Module):
-    def __init__(self, *, image_size, patch_size, dim, depth, heads, mlp_dim, channels = 3, dim_head = 64):
+        att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(self.head_dim))  # (B, nh, T, T)
+        att = F.softmax(att, dim=-1)
+        att = self.attn_drop(att)
+
+        y = att @ v  # (B, nh, T, hs)
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+
+        y = self.resid_drop(self.proj(y))
+        return y
+
+# ----------- Transformer Block -----------
+class TransformerBlock(nn.Module):
+    def __init__(self, n_embd, n_head, mlp_expansion=4, attn_pdrop=0.0, resid_pdrop=0.0):
         super().__init__()
-        image_height, image_width = pair(image_size)
-        patch_height, patch_width = pair(patch_size)
+        self.ln1 = nn.LayerNorm(n_embd)
+        self.ln2 = nn.LayerNorm(n_embd)
+        self.attn = MSA(n_embd, n_head, attn_pdrop, resid_pdrop)
 
-        assert image_height % patch_height == 0 and image_width % patch_width == 0, 'Image dimensions must be divisible by the patch size.'
-
-        self.image_height = image_height
-        self.image_width = image_width
-        self.patch_height = patch_height
-        self.patch_width = patch_width
-        self.channels = channels
-
-        patch_dim = channels * patch_height * patch_width
-
-        self.to_patch_embedding = nn.Sequential(
-            Rearrange("b c (h p1) (w p2) -> b (h w) (p1 p2 c)", p1 = patch_height, p2 = patch_width),
-            nn.LayerNorm(patch_dim),
-            nn.Linear(patch_dim, dim),
-            nn.LayerNorm(dim),
+        self.mlp = nn.Sequential(
+            nn.Linear(n_embd, mlp_expansion * n_embd),
+            nn.ReLU(inplace=True),
+            nn.Linear(mlp_expansion * n_embd, n_embd),
+            nn.Dropout(resid_pdrop),
         )
 
-        self.pos_embedding = posemb_sincos_2d(
-            h = image_height // patch_height,
-            w = image_width // patch_width,
-            dim = dim,
-        )
-
-        self.transformer = Transformer(dim, depth, heads, dim_head, mlp_dim)
-
-        self.pool = "mean"
-        self.to_latent = nn.Identity()
-
-        # New: Project back to patch pixels and reconstruct image
-        self.reconstruct_patches = nn.Sequential(
-            nn.LayerNorm(dim),
-            nn.Linear(dim, patch_dim),
-        )
-
-        self.unpatchify = Rearrange(
-            "b (h w) (p1 p2 c) -> b c (h p1) (w p2)",
-            p1=patch_height, p2=patch_width,
-            h=image_height // patch_height, w=image_width // patch_width
-        )
-
-    def forward(self, img):
-        device = img.device
-
-        x = self.to_patch_embedding(img)
-        x += self.pos_embedding.to(device, dtype=x.dtype)
-
-        x = self.transformer(x)
-        x = self.to_latent(x)
-
-        # Reconstruct image
-        x = self.reconstruct_patches(x)
-        x = self.unpatchify(x)
+    def forward(self, x):
+        x = x + self.attn(self.ln1(x))
+        x = x + self.mlp(self.ln2(x))
         return x
 
+# ----------- Output Block with Upsampling + Skip Connection -----------
+class OutputBlock(nn.Module):
+    def __init__(self, embed_dim, out_channels, patch_grid_size, patch_size):
+        super().__init__()
+        self.patch_grid_size = patch_grid_size  # e.g., 50 for 800/16
+        self.patch_size = patch_size
+        self.out_channels = out_channels
 
+        # Project transformer embedding back to patch space
+        self.proj_back = nn.ConvTranspose2d(embed_dim, out_channels,
+                                            kernel_size=patch_size,
+                                            stride=patch_size)
+
+        # Project original input to match output channels (for skip)
+        self.skip_proj = nn.Conv2d(out_channels, out_channels, kernel_size=1)
+
+    def forward(self, x, x_skip):
+        # x: [B, N, embed_dim] where N = patch_grid_size^2
+        B, N, C = x.shape
+        H = W = self.patch_grid_size
+
+        x = x.transpose(1, 2).contiguous().view(B, C, H, W)  # [B, C, H, W]
+        x_up = self.proj_back(x)  # upsampled to [B, out_channels, H*patch_size, W*patch_size]
+
+        x_skip_proj = self.skip_proj(x_skip)  # project input for skip
+
+        out = x_up + x_skip_proj  # sum skip connection
+        return out
+
+# ----------- Full Fusion Model -----------
+class FusionTransformer(nn.Module):
+    def __init__(self, in_channels=6, embed_dim=256, patch_size=16, n_head=4, n_layers=1, image_size=800):
+        super().__init__()
+        self.patch_embed = PatchEmbedding(in_channels, embed_dim, patch_size, image_size)
+        self.transformer_blocks = nn.Sequential(*[
+            TransformerBlock(embed_dim, n_head) for _ in range(n_layers)
+        ])
+        self.output_block = OutputBlock(embed_dim, in_channels,
+                                        image_size // patch_size,
+                                        patch_size)
+
+    def forward(self, x):
+        # x: [B, 6, 800, 800]
+        x_patch, (H, W) = self.patch_embed(x)  # [B, N, embed_dim]
+        x_trans = self.transformer_blocks(x_patch)  # [B, N, embed_dim]
+        out = self.output_block(x_trans, x)  # add skip connection
+        return out
+    
+    
+# ----------------- Usage -----------------
 if __name__ == "__main__":
-    # Example usage
-    model = ChannelAttention(
-        image_size = 640,
-        patch_size = 16,
-        dim = 256,
-        depth = 6,
-        heads = 8,
-        mlp_dim = 1024,
-        channels = 4
-    )
+    model = FusionTransformer()
+    input_tensor = torch.randn(2, 6, 800, 800)  # batch of 2
+    output = model(input_tensor)
+    print("Output shape:", output.shape)  # expect [2, 6, 800, 800]
 
-    img = torch.randn(1, 4, 640, 640)  # Batch size of 1, 6 channels, 256x256 image
-    output = model(img)
-    print(output.shape)  # Should be (1, 6, 256, 256)
-
-    # Model number of parameters
     num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"Number of trainable parameters: {num_params / 1e6:.2f}M")
+    print(f"Number of parameters: {num_params/1e6} (M)")
+

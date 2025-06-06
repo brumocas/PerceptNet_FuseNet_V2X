@@ -192,8 +192,8 @@ class FPVPreprocessor(BasePreprocessor):
         img_row_aux = self.aux_resol  # Temporary reduced row size
 
         # Cut the PCD to maintain aspect ratio
-        #W1 = -50
-        #W2 = 50
+        W1 = -25
+        W2 = 25
         mask_range = [L1, W1, H1, L2, W2, H2]
         points = mask_points_by_range(points, mask_range)
         
@@ -300,8 +300,8 @@ class FPVPreprocessor(BasePreprocessor):
         img_row_aux = self.aux_resol  # Temporary reduced row size
         
         # Cut the PCD to maintain aspect ratio
-        #L1 = -50
-        #L2 = 50
+        L1 = -25
+        L2 = 25
         mask_range = [L1, W1, H1, L2, W2, H2]
         points = mask_points_by_range(points, mask_range)
 
@@ -568,10 +568,10 @@ class FPVPreprocessor(BasePreprocessor):
                 # Normalization params for distance
                 "height_max": {"min": H1, "max": H2}, 
                 "height_std": {"min": 0.0, "max": (H2 - H1)/2},
-                "front_positive": {"min": 0.0, "max": L2},
-                "front_negative": {"min": 0.0, "max": -L1}, 
-                "side_positive": {"min": 0.0, "max": W2},
-                "side_negative": {"min": 0.0, "max": -W1}
+                "front_positive": {"min": 0.0, "max": L2/2},
+                "front_negative": {"min": 0.0, "max": -L1/2}, 
+                "side_positive": {"min": 0.0, "max": W2/2},
+                "side_negative": {"min": 0.0, "max": -W1/2}
         }
     
 

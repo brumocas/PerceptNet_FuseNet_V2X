@@ -21,6 +21,7 @@ class RVPreprocessor(BasePreprocessor):
         self.fov_down = self.params['args']['fov_down']
         #self.azimuth_resolution = self.params['args']['azimuth_resolution']
         self.height = self.params['args']['height']
+        self.aux_height = self.params['args']['aux_height']
         self.lidar_range = self.params['cav_lidar_range']
         self.width = self.params['args']['width']
         self.order = self.params['order']
@@ -61,54 +62,72 @@ class RVPreprocessor(BasePreprocessor):
 
     def project_pcd(self, points):
         """
-        Performs a Range-View (RV) projection with the given point cloud points
-
+        Performs a Range-View (RV) projection with the given point cloud points 
+        
         Parameters:
         - points: (N, 4) array of LiDAR points (x, y, z, intensity).
         """
-
+        
         # Extract x, y, z coordinates and intensity
         x, y, z, intensity = points[:, 0], points[:, 1], points[:, 2], points[:, 3]
-
+        
         # Compute Euclidean distance (range)
         r = np.sqrt(x**2 + y**2 + z**2)
-
+        
         # Compute azimuth angle in radians
         azimuth = np.arctan2(y, x)
         
         # Normalize azimuth to [0, 2π]
         azimuth = (azimuth + 2 * np.pi) % (2 * np.pi)
-
+        
         # Compute point inclination
         xy_norm = np.sqrt(x**2 + y**2)  # 2D norm in the x-y plane
         point_inclination = np.arctan2(z, xy_norm)
-
+        
         # Map inclination angles to rows
         row_indices = np.argmin(np.abs(point_inclination[:, np.newaxis] - self.inclination_angles[np.newaxis, :]), axis=1)
-
+        
         # Map azimuth to columns
         col_indices = np.floor((azimuth / (2 * np.pi)) * self.width).astype(int)
-
+        
         # Clip indices to image bounds
         row_indices = np.clip(row_indices, 0, self.height - 1)
         col_indices = np.clip(col_indices, 0, self.width - 1)
-
+        
         # Initialize the range-view and intensity-view images
         range_view = np.full((self.height, self.width), np.inf, dtype=np.float32)
         intensity_view = np.zeros((self.height, self.width), dtype=np.float32)
-
+        
         # Use advanced indexing to fill the range-view image with the nearest point's range
         np.minimum.at(range_view, (row_indices, col_indices), r)
-
+        
         # Update intensity where the range value was updated
         valid_mask = range_view[row_indices, col_indices] == r
         intensity_view[row_indices[valid_mask], col_indices[valid_mask]] = intensity[valid_mask]
-
+        
         # Replace infinite values in range_view with zero for visualization
         range_view[range_view == np.inf] = 0
-
-        # RV image
-        self.input = np.array([range_view, intensity_view])
+        
+        # Calculate padding to reach final height of 640
+        current_height = self.height
+        target_height = self.aux_height
+        total_padding = target_height - current_height
+        pad_top = 0
+        pad_bottom = total_padding - pad_top  # Handle odd padding amounts
+        
+        # Pad both range_view and intensity_view with zeros (only top and bottom)
+        range_view_padded = np.pad(range_view, 
+                                ((pad_top, pad_bottom), (0, 0)), 
+                                mode='constant', 
+                                constant_values=0)
+        
+        intensity_view_padded = np.pad(intensity_view, 
+                                    ((pad_top, pad_bottom), (0, 0)), 
+                                    mode='constant', 
+                                    constant_values=0)
+        
+        # RV image with padding
+        self.input = np.array([range_view_padded, intensity_view_padded])
 
 
     def shift(self, azimuth_shift_radians):
@@ -124,7 +143,7 @@ class RVPreprocessor(BasePreprocessor):
         """
         height, width = self.input[0].shape
 
-        assert self.height == height
+        assert self.aux_height == height
         assert self.width == width
 
         # Calculate pixel shift

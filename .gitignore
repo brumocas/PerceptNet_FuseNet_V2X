@@ -6,8 +6,9 @@ outf/
 *.pth
 data/
 runs/
-runs_server/
+runs_local/
 .venv/
 .venv_2/
 samples/
 *.png
+logs/

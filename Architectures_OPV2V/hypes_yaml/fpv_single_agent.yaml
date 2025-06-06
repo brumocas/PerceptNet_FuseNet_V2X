@@ -70,8 +70,8 @@ data_augment:
 
 # model params-related
 model:
-  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
-  name: 'Yolo12'
+  name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
+  #name: 'Yolo12'
   #name: 'Yolo11'
   args:
     extract_features: True
@@ -79,10 +79,10 @@ model:
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 1 # Batch size
+    batch_size: 2 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_yolo12_1' # Training summary name
+    summary_name: 'fpv_single_agent_rt-detr_1_attention' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
