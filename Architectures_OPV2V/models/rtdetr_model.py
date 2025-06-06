@@ -8,14 +8,15 @@ from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 from models.utils.feature_extractor_block import FeatureExtractor
-from models.utils.bev_compressor_model import BEVCompressor
+from models.utils.bev_encoder_decoder import BEVEncoderDecoder
+from models.fusion_model import FusionModel
 
 
 class rtdetr(nn.Module):
     """
     RT-DETR model class for model training and model loading
     """
-    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False, bev_compressor=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False, reprojection=False):
         """
         Init class
         """
@@ -29,8 +30,9 @@ class rtdetr(nn.Module):
         self.conf_thres = conf_thres  # Confidence threshold for predictions
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
         self.extract_features = extract_features # Whether to extract features or not
-        self.bev_compressor = bev_compressor # Whether to use BEV compressor or not
+        self.reprojection = reprojection # Whether to reprojected features to BEV or not
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
+        self.reprojection_loss_criteria = F.l1_loss
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -40,12 +42,12 @@ class rtdetr(nn.Module):
         
         # Load the feature extractor
         if self.extract_features:
-            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
-            #self.perceptnet_feature_extractor = PerceptNetFusionModel().to(self.device)
+            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
+            self.fusion_model = FusionModel().to(self.device)
 
         # Load the BEV compressor model
-        if self.bev_compressor:
-            self.bev_compressor_extractor = BEVCompressor(in_channels=9, out_channels=self.input_channels).to(self.device)
+        if self.reprojection:
+            self.bev_reprojection = BEVEncoderDecoder(in_ch=4).to(self.device)
 
         # Load the original RT-DETR model (can be either a .pt model or a .yaml config)
         self.original_model = RTDETR(self.name)
@@ -84,12 +86,25 @@ class rtdetr(nn.Module):
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # NOTE: FPV feature extractor
-            x = self.feature_extractor(x)
+            #x = self.feature_extractor(x)
+            x = self.fusion_model(x)
+            reprojection_loss = 0
             
         # Compress features (NOTE: Only available in GBEV architecture)
-        elif self.bev_compressor:
-            # BEV feature extractor/compressor
-            x = self.bev_compressor_extractor(x) 
+        elif self.reprojection:
+            # Split views
+            x_bev = x[:, :2, :, :]  # BEV inputs [max, std]
+            x_views = x[:, 2:6, :, :]  # Front, Back, Left, Right views
+
+            # BEV reprojection block
+            x_bev_reprojected = self.bev_reprojection(x_views)  # Output: (B, 1, H, W)
+
+            # Compute loss against BEV max projection
+            reprojection_loss = self.reprojection_loss_criteria(x_bev[:, 0:1, :, :], x_bev_reprojected)
+
+            # Concatenate for further stages
+            x = torch.cat([x_bev, x_bev_reprojected], dim=1)  # Shape: (B, 3, H, W)
+            
 
         y = []
         
@@ -123,7 +138,7 @@ class rtdetr(nn.Module):
             dec_bboxes = torch.cat([enc_bboxes.unsqueeze(0), dec_bboxes])  # Shape: (7, batch_size, 300, 4)
             dec_scores = torch.cat([enc_scores.unsqueeze(0), dec_scores])  # Shape: (7, batch_size, 300, nc)
 
-            return dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta
+            return dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta, reprojection_loss
 
 
     def set_trainable(self, freezebn=False):
@@ -264,12 +279,12 @@ class rtdetr(nn.Module):
 
                 # Forward pass with mixed precision 
                 with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=mixed_precision):
-                    dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta = self.forward(images, target_dict)
+                    dec_bboxes, dec_scores, dn_bboxes, dn_scores, dn_meta, reprojection_loss = self.forward(images, target_dict)
 
                     # Compute loss
                     preds = (dec_bboxes, dec_scores)
                     loss = self.loss_criteria(preds, target_dict, dn_bboxes, dn_scores, dn_meta)
-                    loss = sum(loss.values())  # Sum individual loss components
+                    loss = sum(loss.values()) + reprojection_loss  # Sum individual loss components
 
                 # Backward pass with gradient scaling
                 scaler.scale(loss).backward()
@@ -378,7 +393,7 @@ class rtdetr(nn.Module):
                         target_dict[key] = value.to(self.device)
 
                 # Forward pass
-                dec_bboxes, dec_scores, _, _, _ = self.forward(images, target_dict)
+                dec_bboxes, dec_scores, _, _, _, _ = self.forward(images, target_dict)
 
                 # Compute loss
                 preds = (dec_bboxes, dec_scores)

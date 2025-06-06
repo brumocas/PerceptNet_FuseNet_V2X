@@ -81,8 +81,8 @@ data_augment:
 
 # model params-related
 model:
-  name: 'RT-DETR'
-  #name: 'Yolo12'
+  #name: 'RT-DETR'
+  name: 'Yolo12'
   #name: 'Yolo11'
   args:
     num_classes: 1 # Model number of classes
@@ -94,5 +94,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'rv_single_agent_rt-detr_1' # Training summary name
+    summary_name: 'rv_single_agent_yolo12_1' # Training summary name
     saved_outf: 'runs_local/' # Output for the saved model 
