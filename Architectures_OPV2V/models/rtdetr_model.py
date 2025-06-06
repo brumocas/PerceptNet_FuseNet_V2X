@@ -87,8 +87,8 @@ class rtdetr(nn.Module):
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # NOTE: FPV feature extractor
-            x = self.feature_extractor(x)
-            #x = self.fusion_model(x)
+            #x = self.feature_extractor(x)
+            x = self.fusion_model(x)
             reprojection_loss = 0
             
         # Compress features (NOTE: Only available in GBEV architecture)
