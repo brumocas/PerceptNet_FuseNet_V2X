@@ -2,8 +2,8 @@ name: rbev_single_agent
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
-#test_dir: "../Datasets/OPV2V/test_culver_city"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
 #root_dir: "/data/v2x/OPV2V/train"

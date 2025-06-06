@@ -9,10 +9,11 @@ from ultralytics.utils.ops import non_max_suppression
 from ultralytics.utils.loss import v8DetectionLoss
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
+from types import SimpleNamespace
 from torch.utils.tensorboard import SummaryWriter
 from models.utils.feature_extractor_block import FeatureExtractor
 from models.fusion_model import FusionModel
-from types import SimpleNamespace
+
 
 class yolo(nn.Module):
     """
