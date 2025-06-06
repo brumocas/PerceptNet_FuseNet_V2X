@@ -11,7 +11,7 @@ class FusionModel(nn.Module):
         # Feature Extractor
         self.feature_extractor = FeatureExtractor(in_channels=4)
         # Fusion Transformer
-        self.transformer = FusionTransformer(in_channels=6, embed_dim=256, patch_size=16, n_head=4, n_layers=1, image_size=800)
+        self.transformer = FusionTransformer(in_channels=6, embed_dim=256, patch_size=16, n_head=8, n_layers=4, image_size=800)
         
     def forward(self, x):
         # Extract features

@@ -32,8 +32,8 @@ class rtdetr(nn.Module):
         self.extract_features = extract_features # Whether to extract features or not
         self.reprojection = reprojection # Whether to reprojected features to BEV or not
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
-        self.reprojection_loss_criteria = F.l1_loss
-        self.reprojection_loss_criteria_hyperparam = 50
+        self.reprojection_loss_criteria = F.l1_loss # Reprojection loss
+        self.reprojection_loss_criteria_hyperparam = 50 # Reprojection loss hyperparameter
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -107,7 +107,6 @@ class rtdetr(nn.Module):
             # Concatenate for further stages
             x = torch.cat([x_bev, x_bev_reprojected], dim=1)  # Shape: (B, 3, H, W)
             
-
         y = []
         
         # Forward pass through RT-DETR Backbone
@@ -311,7 +310,10 @@ class rtdetr(nn.Module):
             avg_valid_metric = self.validate(validation_dataloader, validation_metric)  # Calls validation function
 
             # Print losses for the epoch
-            print(f"Train Loss: {avg_train_loss:.4f} | Train Reproj Loss: {avg_train_reprojection_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
+            if self.reprojection:
+                print(f"Train Loss: {avg_train_loss:.4f} | Train Reproj Loss: {avg_train_reprojection_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
+            else:
+                print(f"Train Loss: {avg_train_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
 
             # Adjust learning rate based on validation loss
             if scheduler_ROP:
