@@ -44,8 +44,8 @@ preprocess:
 
 # postprocess-related
 postprocess:
-  # options: BEVPostprocessor
-  core_method: 'BEVPostprocessor'
+  # options: RBEVPostprocessor
+  core_method: 'RBEVPostprocessor'
   args:
     width: *width 
     height: *height
@@ -70,8 +70,8 @@ data_augment:
 
 # model params-related
 model:
-  name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
-  #name: 'Yolo12'
+  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
+  name: 'Yolo12'
   #name: 'Yolo11'
   args:
     reprojection: True
@@ -84,5 +84,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'rbev_single_agent_rt-detr_1' # Training summary name
+    summary_name: 'rbev_single_agent_yolo12_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

@@ -2,8 +2,8 @@ name: fpv_single_agent
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
-#test_dir: "../Datasets/OPV2V/test_culver_city"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
 #root_dir: "/data/v2x/OPV2V/train"
@@ -35,8 +35,8 @@ preprocess:
   # options: FPVPreprocessor
   core_method: 'FPVPreprocessor'
   args:
-    width: &width 800 # Width of the inputs
-    height: &height 800 # Height of the inputs 
+    width: &width 640 # Width of the inputs
+    height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
   aux_resolution: 320 # Aux resol used for the channels discretization
@@ -70,8 +70,8 @@ data_augment:
 
 # model params-related
 model:
-  name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
-  #name: 'Yolo12'
+  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
+  name: 'Yolo12'
   #name: 'Yolo11'
   args:
     extract_features: True
@@ -84,5 +84,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_rt-detr_1_attention' # Training summary name
+    summary_name: 'fpv_single_agent_yolo12_1_attention' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
