@@ -48,8 +48,8 @@ wild_setting: # setting related to noise
 
 # preprocess-related
 preprocess:
-  # options: FPVPreprocessor
-  core_method: 'FPVPreprocessor'
+  # options: RBEVreprocessor
+  core_method: 'RBEVPreprocessor'
   args:
     width: &width 800 # Width of the inputs
     height: &height 800 # Height of the inputs 
