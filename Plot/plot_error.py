@@ -19,22 +19,22 @@ def plot_error_vs_ap(
 
     # Plot perceptnet model lines
     for label, ap_values in perceptnet_scores_dict.items():
-        color = 'blue' if 'rt-detr' in label.lower() else 'red'
-        marker = 's' if 'rt-detr' in label.lower() else 'o'
+        color = 'red' if 'rt-detr' in label.lower() else 'blue'
+        marker = 'x' if 'rt-detr' in label.lower() else 'o'
         plt.plot(
             errors,
             ap_values,
             marker=marker,
             linestyle='-',
             linewidth=2,
-            markersize=4,
+            markersize=10,
             label=label,
             color=color
         )
 
     # Plot single-agent baselines as horizontal lines
     for label, baseline in single_agent_baselines_dict.items():
-        color = 'blue' if 'rt-detr' in label.lower() else 'red'
+        color = 'red' if 'rt-detr' in label.lower() else 'blue'
         plt.axhline(
             y=baseline,
             linestyle='--',
@@ -44,7 +44,7 @@ def plot_error_vs_ap(
         )
 
     # Labeling and layout
-    plt.title(f'Impact of {error_type} on {metric_label} ({dataset_name})')
+    #plt.title(f'Impact of {error_type} on {metric_label} ({dataset_name})')
     plt.xlabel(error_type)
     plt.ylabel(metric_label)
     plt.xticks(errors)
@@ -65,18 +65,17 @@ def plot_error_vs_ap(
 
 # Example usage:
 if __name__ == "__main__":
+    #----------------- Pos Culver scores for OPV2V dataset -----------------
     # Std error data for OPV2V dataset
     errors = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
-    
-    #----------------- Pos Culver scores for OPV2V dataset -----------------
     perceptnet_scores = {
-        'PerceptNet-V2X-yolo12': [89.99, 89.98, 89.93, 88.77, 83.70, 78.54],
-        'PerceptNet-V2X-rt-detr': [94.92, 93.95, 93.89, 92.78, 87.85, 81.45]
+        'PerceptNet-V2X-YOLO12': [89.99, 89.98, 89.93, 88.77, 83.70, 78.54],
+        'PerceptNet-V2X-RT-DETR': [94.92, 93.95, 93.89, 92.78, 87.85, 81.45]
     }
 
     single_agent_scores = {
-        'Single_Agent-yolo12': 75.02,
-        'Single_Agent-rt-detr': 79.8
+        'Single_Agent-YOLO12': 75.02,
+        'Single_Agent-RT-DETR': 79.8
     }
 
     plot_error_vs_ap(
@@ -85,19 +84,19 @@ if __name__ == "__main__":
         perceptnet_scores_dict=perceptnet_scores,
         single_agent_baselines_dict=single_agent_scores,
         save_path='pos_error_OPV2V_Culver.png',
-        error_type='Positional error (m)',
+        error_type='Positional error std (m)',
         metric_label='AP@0.5'
     ) 
 
     #----------------- Pos Default scores for OPV2V dataset -----------------
     perceptnet_scores = {
-        'PerceptNet-V2X-yolo12': [96.68, 96.67, 95.72, 95.7, 94.29, 90.99],
-        'PerceptNet-V2X-rt-detr': [97.8, 97.8, 97.79, 97.75, 96.36, 90.87]
+        'PerceptNet-V2X-YOLO12': [96.68, 96.67, 95.72, 95.7, 94.29, 90.99],
+        'PerceptNet-V2X-RT-DETR': [97.8, 97.8, 97.79, 97.75, 96.36, 90.87]
     }
 
     single_agent_scores = {
-        'Single_Agent-yolo12': 85.9,
-        'Single_Agent-rt-detr': 86.75
+        'Single_Agent-YOLO12': 85.9,
+        'Single_Agent-RT-DETR': 86.75
     }
 
     plot_error_vs_ap(
@@ -106,20 +105,22 @@ if __name__ == "__main__":
         perceptnet_scores_dict=perceptnet_scores,
         single_agent_baselines_dict=single_agent_scores,
         save_path='pos_error_OPV2V_Default.png',
-        error_type='Positional error (m)',
+        error_type='Positional error std (m)',
         metric_label='AP@0.5'
     ) 
 
     
     #----------------- Heading scores for OPV2V dataset -----------------
+    # Std error data for OPV2V dataset
+    errors = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
     perceptnet_scores = {
-        'PerceptNet-V2X-yolo12': [89.99, 89.98, 89.86, 86.56, 82.95, 79.39],
-        'PerceptNet-V2X-rt-detr': [94.92, 93.96, 93.86, 90.66, 87.27, 83.78]
+        'PerceptNet-V2X-YOLO12': [89.99, 89.98, 89.86, 86.56, 82.95, 79.39],
+        'PerceptNet-V2X-RT-DETR': [94.92, 93.96, 93.86, 90.66, 87.27, 83.78]
     }
 
     single_agent_scores = {
-        'Single_Agent-yolo12': 75.02,
-        'Single_Agent-rt-detr': 79.8
+        'Single_Agent-YOLO12': 75.02,
+        'Single_Agent-RT-DETR': 79.8
     }
 
     plot_error_vs_ap(
@@ -128,19 +129,19 @@ if __name__ == "__main__":
         perceptnet_scores_dict=perceptnet_scores,
         single_agent_baselines_dict=single_agent_scores,
         save_path='heading_error_OPV2V_Culver.png',
-        error_type='Heading error (deg)',
+        error_type='Heading error std (°)',
         metric_label='AP@0.5'
     ) 
 
     #----------------- Heading scores for OPV2V dataset -----------------
     perceptnet_scores = {
-        'PerceptNet-V2X-yolo12': [96.68, 96.67, 95.72, 94.68, 92.61, 90.42],
-        'PerceptNet-V2X-rt-detr': [97.8, 97.79, 97.77, 96.70, 94.63, 92.43]
+        'PerceptNet-V2X-YOLO12': [96.68, 96.67, 95.72, 94.68, 92.61, 90.42],
+        'PerceptNet-V2X-RT-DETR': [97.8, 97.79, 97.77, 96.70, 94.63, 92.43]
     }
 
     single_agent_scores = {
-        'Single_Agent-yolo12': 85.9,
-        'Single_Agent-rt-detr': 86.75
+        'Single_Agent-YOLO12': 85.9,
+        'Single_Agent-RT-DETR': 86.75
     }
 
     plot_error_vs_ap(
@@ -149,7 +150,7 @@ if __name__ == "__main__":
         perceptnet_scores_dict=perceptnet_scores,
         single_agent_baselines_dict=single_agent_scores,
         save_path='heading_error_OPV2V_Default.png',
-        error_type='Heading error (deg)',
+        error_type='Heading error std (°)',
         metric_label='AP@0.5'
     )
     

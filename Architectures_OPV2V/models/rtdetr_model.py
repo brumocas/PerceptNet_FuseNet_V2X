@@ -33,6 +33,7 @@ class rtdetr(nn.Module):
         self.reprojection = reprojection # Whether to reprojected features to BEV or not
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
         self.reprojection_loss_criteria = F.l1_loss
+        self.reprojection_loss_criteria_hyperparam = 50
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -101,6 +102,7 @@ class rtdetr(nn.Module):
 
             # Compute loss against BEV max projection
             reprojection_loss = self.reprojection_loss_criteria(x_bev[:, 0:1, :, :], x_bev_reprojected)
+            reprojection_loss = self.reprojection_loss_criteria_hyperparam*reprojection_loss
 
             # Concatenate for further stages
             x = torch.cat([x_bev, x_bev_reprojected], dim=1)  # Shape: (B, 3, H, W)
@@ -254,6 +256,7 @@ class rtdetr(nn.Module):
 
         for epoch in range(num_epochs):
             total_train_loss = 0  # Track total training loss
+            total_train_reprojection_loss = 0
 
             # Enable training mode
             self.set_trainable()
@@ -284,7 +287,7 @@ class rtdetr(nn.Module):
                     # Compute loss
                     preds = (dec_bboxes, dec_scores)
                     loss = self.loss_criteria(preds, target_dict, dn_bboxes, dn_scores, dn_meta)
-                    loss = sum(loss.values()) + reprojection_loss  # Sum individual loss components
+                    loss = sum(loss.values()) + reprojection_loss   # Sum individual loss components
 
                 # Backward pass with gradient scaling
                 scaler.scale(loss).backward()
@@ -294,18 +297,21 @@ class rtdetr(nn.Module):
 
                 # Accumulate total loss
                 total_train_loss += loss.item()
+                # Reprojection loss
+                total_train_reprojection_loss += reprojection_loss
 
                 # Update tqdm progress bar with loss
                 train_loader.set_postfix(loss=loss.item())
 
             # Compute average training loss
             avg_train_loss = total_train_loss / train_dataloader.__len__()
+            avg_train_reprojection_loss = total_train_reprojection_loss / train_dataloader.__len__()
 
             # Run validation step
             avg_valid_metric = self.validate(validation_dataloader, validation_metric)  # Calls validation function
 
             # Print losses for the epoch
-            print(f"Train Loss: {avg_train_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
+            print(f"Train Loss: {avg_train_loss:.4f} | Train Reproj Loss: {avg_train_reprojection_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
 
             # Adjust learning rate based on validation loss
             if scheduler_ROP:
