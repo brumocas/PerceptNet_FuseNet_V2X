@@ -53,8 +53,8 @@ class yolo(nn.Module):
         
         # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
-            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
-            self.fusion_model = FusionModel().to(self.device)
+            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
+            #self.fusion_model = FusionModel().to(self.device)
 
         # Load the BEV compressor model
         if self.reprojection:
@@ -111,8 +111,8 @@ class yolo(nn.Module):
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # NOTE: FPV feature extractor
-            #x = self.feature_extractor(x)
-            x = self.fusion_model(x)
+            x = self.feature_extractor(x)
+            #x = self.fusion_model(x)
             reprojection_loss = 0
             
         # Compress features (NOTE: Only available in GBEV architecture)

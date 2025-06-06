@@ -1,0 +1,109 @@
+name: fpv_early_fusion
+# OPV2V Dataset
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+test_dir: "../Datasets/OPV2V/test"
+#test_dir: "../Datasets/OPV2V/test_culver_city"
+
+# OPV2V Dataset Server
+#root_dir: "/data/v2x/OPV2V/train"
+#validate_dir: "/data/v2x/OPV2V/validate"
+#test_dir: "/data/v2x/OPV2V/test"
+#test_dir: "/data/v2x/OPV2V/test_culver_city"
+
+# V2X-R Dataset
+#root_dir: "../Datasets/V2X-R/train"
+#validate_dir: "../Datasets/V2X-R/validate"
+#test_dir: "../Datasets/V2X-R/test"
+
+# V2X-R Dataset Server
+#root_dir: "/data/v2x/V2X-R/train"
+#validate_dir: "/data/v2x/V2X-R/validate"
+#test_dir: "/data/v2x/V2X-R/test"
+
+
+# OPV2V dataset: 'lidar'
+# V2X-R dataset: 'lidar', 'radar', 'lidar_fog', 'lidar_snow'
+modality: 'lidar'
+
+# yaml parser to use
+yaml_parser: "load_tpv_params" # Same as tpv_load_params
+
+# Only consider CAVs within a certain distance to Ego
+max_distance_to_ego: 70 # Default is 70m in OPV2V
+
+
+# Wild setting related
+wild_setting: # setting related to noise
+  async: True
+  async_mode: 'sim'
+  async_overhead: 0 # Async overhead in seconds
+  data_size: 0 # Data size in MB
+  loc_err: False # Whether to add noise to the location
+  ryp_std: 0 # Standard deviation for the noise in the ryp coordinates
+  seed: 1 # Random seed for the noise
+  transmission_speed: 27 # Transmission speed in MB/s
+  xyz_std: 0.0 # Standard deviation for the noise in the xyz coordinates
+
+
+# preprocess-related
+preprocess:
+  # options: FPVPreprocessor
+  core_method: 'FPVPreprocessor'
+  args:
+    width: &width 800 # Width of the inputs
+    height: &height 800 # Height of the inputs 
+  order: &order 'hwl' # hwl or lwh
+  cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
+  aux_resolution: 320 # Aux resol used for the channels discretization
+
+
+# postprocess-related
+postprocess:
+  # options: BEVPostprocessor
+  core_method: 'BEVPostprocessor'
+  args:
+    width: *width 
+    height: *height
+  cav_lidar_range: *cav_lidar
+  order: *order
+  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+
+
+# data augmentation-related
+data_augment:
+  - NAME: random_world_flip
+    ALONG_AXIS_LIST: [ 'x' ]
+
+  - NAME: random_world_rotation
+    #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
+
+  - NAME: random_world_scaling
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.5, 1.5 ]
+
+
+# train params-related
+train_params:
+  'max_cav': 7 # Maximum number of CAVs in a single frame
+
+
+# model params-related
+model:
+  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
+  name: 'Yolo12'
+  #name: 'Yolo11'
+  args:
+    extract_features: True
+    num_classes: 1 # Model number of classes
+    num_channels: 6 # Input model number of channels
+    metric: 'map' # Eval metric used for training ('map' or 'loss')
+    seed: 1 # Random seed
+    batch_size: 2 # Batch size
+    num_workers: 8 # Dataloader number of workers
+    lr: 1e-3 # Learning rate
+    epochs: 30 # Training number of epochs
+    threshold: 0.25 # Confidence threshold
+    summary_name: 'fpv_early_fusion_rt-detr_1_attention' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model

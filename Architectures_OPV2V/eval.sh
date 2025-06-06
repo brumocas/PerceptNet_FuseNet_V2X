@@ -4,12 +4,8 @@
 
 # Define an array of Python scripts and their respective flags
 declare -a scripts=(
-  "eval_ap.py --config hypes_yaml/fpv_early_fusion.yaml --weights runs/fpv/v3/fpv_early_fusion_yolo12_1.pth"
-  "eval_ap.py --config hypes_yaml/fpv_early_fusion_1.yaml --weights runs/fpv/v3/fpv_early_fusion_yolo12_1.pth"
-  "eval_ap.py --config hypes_yaml/fpv_early_fusion_2.yaml --weights runs/fpv/v3/fpv_early_fusion_yolo12_1.pth"
-  "eval_ap.py --config hypes_yaml/fpv_early_fusion_3.yaml --weights runs/fpv/v3/fpv_early_fusion_yolo12_1.pth"
-  "eval_ap.py --config hypes_yaml/fpv_early_fusion_4.yaml --weights runs/fpv/v3/fpv_early_fusion_yolo12_1.pth"
-  "eval_ap.py --config hypes_yaml/fpv_early_fusion_5.yaml --weights runs/fpv/v3/fpv_early_fusion_yolo12_1.pth"
+  "eval_ap.py --config hypes_yaml/fpv_early_fusion1.yaml --weights runs/fpv/no_aug/fpv_early_fusion_yolo12_1_no_aug.pth"
+  "eval_ap.py --config hypes_yaml/fpv_early_fusion2.yaml --weights runs/fpv/no_aug/fpv_early_fusion_rt-detr_1_no_aug.pth"
 )
 
 # Directory to store logs
