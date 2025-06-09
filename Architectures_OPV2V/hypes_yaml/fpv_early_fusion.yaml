@@ -1,14 +1,14 @@
 name: fpv_early_fusion
 # OPV2V Dataset
-root_dir: "../Datasets/OPV2V/train"
-validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
+#root_dir: "../Datasets/OPV2V/train"
+#validate_dir: "../Datasets/OPV2V/validate"
+#test_dir: "../Datasets/OPV2V/test"
 #test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
-#root_dir: "/data/v2x/OPV2V/train"
-#validate_dir: "/data/v2x/OPV2V/validate"
-#test_dir: "/data/v2x/OPV2V/test"
+root_dir: "/data/v2x/OPV2V/train"
+validate_dir: "/data/v2x/OPV2V/validate"
+test_dir: "/data/v2x/OPV2V/test"
 #test_dir: "/data/v2x/OPV2V/test_culver_city"
 
 # V2X-R Dataset
@@ -100,10 +100,10 @@ model:
     num_channels: 6 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 2 # Batch size
-    num_workers: 8 # Dataloader number of workers
+    batch_size: 8 # Batch size
+    num_workers: 16 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_early_fusion_rt-detr_1_attention' # Training summary name
+    summary_name: 'fpv_early_fusion_rt-detr_1_spatial_attention' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

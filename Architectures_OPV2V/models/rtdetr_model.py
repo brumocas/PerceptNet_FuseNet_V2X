@@ -43,8 +43,8 @@ class rtdetr(nn.Module):
         
         # Load the feature extractor
         if self.extract_features:
-            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
-            #self.fusion_model = FusionModel().to(self.device)
+            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
+            self.fusion_model = FusionModel().to(self.device)
 
         # Load the BEV compressor model
         if self.reprojection:
