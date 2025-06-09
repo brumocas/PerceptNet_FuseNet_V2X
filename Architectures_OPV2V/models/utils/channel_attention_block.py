@@ -125,14 +125,4 @@ class FusionTransformer(nn.Module):
         out = self.output_block(x_trans, x)  # add skip connection
         return out
     
-    
-# ----------------- Usage -----------------
-if __name__ == "__main__":
-    model = FusionTransformer()
-    input_tensor = torch.randn(2, 6, 800, 800)  # batch of 2
-    output = model(input_tensor)
-    print("Output shape:", output.shape)  # expect [2, 6, 800, 800]
-
-    num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"Number of parameters: {num_params/1e6} (M)")
 

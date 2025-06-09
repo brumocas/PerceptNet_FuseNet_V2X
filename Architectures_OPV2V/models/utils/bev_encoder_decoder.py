@@ -49,20 +49,3 @@ class BEVEncoderDecoder(nn.Module):
 
         return self.final(d1)  # (B, 1, H, W)
 
-
-# ----------------- Usage -----------------
-if __name__ == "__main__":
-    model = BEVEncoderDecoder()
-    x = torch.randn(2, 6, 800, 800)            # Input: 4 single-channel views
-    target = torch.randn(2, 1, 800, 800)       # Target: height map (1 channel)
-
-    output = model(x)
-    print(f"Output shape: {output.shape}")     # Expect: (2, 1, 800, 800)
-
-    #loss = F.l1_loss(output, target)
-    loss = F.mse_loss(output, target)
-    print(f"Test loss: {loss.item():.4f}")
-
-    num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"Number of parameters: {num_params/1e6} (M)")
-
