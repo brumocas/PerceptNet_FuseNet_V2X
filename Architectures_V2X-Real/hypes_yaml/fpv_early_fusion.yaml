@@ -28,7 +28,7 @@ preprocess:
     width: &width 800 # Width of the inputs
     height: &height 800 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
-  cav_lidar_range: &cav_lidar [-100, -40, -15, 100, 40, 15] # lidar range for each individual cav.
+  cav_lidar_range: &cav_lidar [-100, -40, -10, 100, 40, 10] # lidar range for each individual cav.
   aux_resolution: 800 # Aux resol used for the channels discretization
 
 
