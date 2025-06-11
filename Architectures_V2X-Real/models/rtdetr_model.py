@@ -8,6 +8,8 @@ from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
 from models.utils.feature_extractor_block import FeatureExtractor
+from models.fusion_model import FusionModel
+
 
 
 class rtdetr(nn.Module):
@@ -39,8 +41,8 @@ class rtdetr(nn.Module):
         
         # Load the feature extractor
         if self.extract_features:
-            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
-            #self.perceptnet_feature_extractor = PerceptNetFusionModel().to(self.device)
+            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
+            self.fusion_model = FusionModel().to(self.device)
 
 
         # Load the original RT-DETR model (can be either a .pt model or a .yaml config)
@@ -80,7 +82,8 @@ class rtdetr(nn.Module):
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # NOTE: FPV feature extractor
-            x = self.feature_extractor(x)
+            #x = self.feature_extractor(x)
+            x = self.fusion_model(x)
     
 
         y = []
