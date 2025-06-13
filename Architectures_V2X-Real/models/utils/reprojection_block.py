@@ -13,7 +13,7 @@ import os
 
 
 class ReProjection(nn.Module):
-    def __init__(self, preprocess_params):
+    def __init__(self, preprocess_params, visualize=False):
         super(ReProjection, self).__init__() 
         self.params = preprocess_params
         self.height = self.params['args']['height']
@@ -24,6 +24,7 @@ class ReProjection(nn.Module):
         self.normalization_params = None
         self.aux_resol = self.params['aux_resolution']
         self.normalization_params = self.get_normalization_params()
+        self.visualize = visualize
 
     
     def forward(self, x_views, x_views_features):
@@ -38,7 +39,7 @@ class ReProjection(nn.Module):
         left_view_features  = x_views_features[:, 2, ...] # shape: (B, W, H)
         right_view_features = x_views_features[:, 3, ...] # shape: (B, W, H)
 
-        if False:
+        if self.visualize:
             self.view_map(input = x_views_features[:, 0, ...][0], name='Front')
             self.view_map(input = x_views_features[:, 1, ...][0], name='Back')
             self.view_map(input = x_views_features[:, 2, ...][0], name='Left')
@@ -47,13 +48,13 @@ class ReProjection(nn.Module):
         # Project each view to 3D
         points_3d = self.reconstruct_points_from_views_torch(front_view, front_view_features, back_view, back_view_features, left_view, left_view_features, right_view, right_view_features)
         # Project Back to Bev
-        height_max, height_mask = self.project_points_to_bev_map_batch(points_3d, mode='avg_feature')
+        height_max, height_mask = self.project_points_to_bev_map_batch(points_3d, mode='max_height_feature')
 
         # Normalize BEV
         bev_normalized = self.normalize_bev_batch(height_max, height_mask)
-
-        if False:
-            self.view_map(input = height_max[0], name='BEV')
+        
+        if self.visualize:
+            self.view_map(input = bev_normalized[0], name='BEV')
 
         return bev_normalized
     
@@ -250,7 +251,6 @@ class ReProjection(nn.Module):
             valid_vals = map_i[mask_i]
             min_val = valid_vals.min()
             max_val = valid_vals.max()
-            print(max_val)
 
             # Normalize only valid areas
             norm = (map_i - min_val) / (max_val - min_val + 1e-8)
@@ -354,7 +354,7 @@ class ReProjection(nn.Module):
         map_data = (map_data * 255).astype(np.uint8)
 
         # Ensure the map is in the range [0, 255]
-        map_normalized = np.clip(map_data, 0, 128).astype(np.uint8)
+        map_normalized = np.clip(map_data, 0, 255).astype(np.uint8)
         
         # The 'JET' colormap ranges from blue (low values) to red (high values)
         color_map = cv2.COLORMAP_JET

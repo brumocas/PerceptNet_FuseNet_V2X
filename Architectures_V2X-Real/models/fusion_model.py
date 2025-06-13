@@ -5,7 +5,7 @@ from torchvision.ops import SqueezeExcitation
 from models.utils.feature_extractor_block import FeatureExtractor
 from models.utils.reprojection_block import ReProjection
 from models.utils.unet_feature_extractor_block import UNet
-
+import segmentation_models_pytorch as smp
 
 class FusionModel(nn.Module):
     def __init__(self, preprocess_params):
@@ -17,17 +17,53 @@ class FusionModel(nn.Module):
         self.feature_extractor = FeatureExtractor(in_channels=4)
         """
 
+        u_net_f =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+        )
+        u_net_f.segmentation_head = nn.Identity()
+
+        u_net_b =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+        )
+        u_net_b.segmentation_head = nn.Identity()
+
+        u_net_l =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+        )
+        u_net_l.segmentation_head = nn.Identity()
+
+        u_net_r =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+        )
+        u_net_r.segmentation_head = nn.Identity()
+
         # Single Feature Extractors
-        self.front_extractor = UNet()
-        self.back_extractor = UNet()
-        self.left_extractor = UNet()
-        self.right_extractor = UNet()
+        self.front_extractor = u_net_f
+        self.back_extractor = u_net_b
+        self.left_extractor = u_net_l
+        self.right_extractor = u_net_r
 
         # Load reprojection params
         self.preprocess_params = preprocess_params
 
         # Re-Projection BEV Block
-        self.reprojection = ReProjection(preprocess_params=self.preprocess_params)
+        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=True)
 
         # SE Attention Block
         #self.attention = SqueezeExcitation(input_channels=3, squeeze_channels=16)
@@ -72,8 +108,4 @@ class FusionModel(nn.Module):
 
         # Concat features
         x = torch.cat((x_bev, x_bev_reproj), dim=1)
-
-        # Attention block
-        #x = self.attention(x)
-
         return x

@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import torchvision.models as models
 
-
+"""
 class UNet(nn.Module):
     def __init__(self, in_channels=1):
         super(UNet, self).__init__()
@@ -72,9 +72,9 @@ class UNet(nn.Module):
 
         out = self.final_conv(d0)
         return out
-
-
 """
+
+
 class UNet(nn.Module):
     def __init__(self, in_channels=1):
         super(UNet, self).__init__()
@@ -106,11 +106,12 @@ class UNet(nn.Module):
             nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False)
         )
         self.dec1 = nn.Sequential(
-            nn.Conv2d(32 + 24, 16, kernel_size=3, padding=1), nn.ReLU(),
-            nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False),  # Now 400x400
-            nn.Conv2d(16, in_channels, kernel_size=3, padding=1), nn.ReLU(),
-            nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False)   # Now 800x800
-        )
+        nn.Conv2d(32 + 24, 16, kernel_size=3, padding=1), nn.ReLU(),
+        nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False),
+        nn.Conv2d(16, in_channels, kernel_size=3, padding=1),
+        nn.Sigmoid(),  # This ensures output is in [0, 1]
+        nn.Upsample(scale_factor=2, mode='bilinear', align_corners=False)
+    )
 
 
     def forward(self, x):
@@ -125,6 +126,4 @@ class UNet(nn.Module):
         d3 = self.dec3(torch.cat([d4, x3], dim=1))
         d2 = self.dec2(torch.cat([d3, x2], dim=1))
         d1 = self.dec1(torch.cat([d2, x1], dim=1))
-
         return d1
-"""

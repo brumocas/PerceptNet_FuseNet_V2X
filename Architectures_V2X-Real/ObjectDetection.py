@@ -55,7 +55,7 @@ class ObjectDetectionClass(object):
             self.extract_features = False
 
         # Load datasets
-        self.train = self.dataset(params=self.parsed_data, train=True) # Change latter
+        self.train = self.dataset(params=self.parsed_data, train=True)
         self.valid = self.dataset(params=self.parsed_data, train=False)
         self.parsed_data['validate_dir'] = self.parsed_data['test_dir']
         self.test = self.dataset(params=self.parsed_data, train=False)
