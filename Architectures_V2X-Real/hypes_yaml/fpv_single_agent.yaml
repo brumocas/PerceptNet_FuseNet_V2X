@@ -64,7 +64,7 @@ model:
   args:
     extract_features: True
     num_classes: 3 # Model number of classes
-    num_channels: 6 # Input model number of channels
+    num_channels: 3 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
     batch_size: 1 # Batch size

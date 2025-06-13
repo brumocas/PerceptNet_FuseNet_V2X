@@ -55,7 +55,7 @@ class ObjectDetectionClass(object):
             self.extract_features = False
 
         # Load datasets
-        self.train = self.dataset(params=self.parsed_data, train=True)
+        self.train = self.dataset(params=self.parsed_data, train=True) # Change latter
         self.valid = self.dataset(params=self.parsed_data, train=False)
         self.parsed_data['validate_dir'] = self.parsed_data['test_dir']
         self.test = self.dataset(params=self.parsed_data, train=False)
@@ -108,7 +108,7 @@ class ObjectDetectionClass(object):
     def get_model(self):
         """Set model based on model name."""
         if self.model_name == 'RT-DETR':
-            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features).to(self.device)
+            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo12':
             width = self.parsed_data['preprocess']['args']['width']
             height = self.parsed_data['preprocess']['args']['height']

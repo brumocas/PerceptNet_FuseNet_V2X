@@ -16,7 +16,7 @@ class rtdetr(nn.Module):
     """
     RT-DETR model class for model training and model loading
     """
-    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False, params=None):
         """
         Init class
         """
@@ -31,7 +31,7 @@ class rtdetr(nn.Module):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Available device for training
         self.extract_features = extract_features # Whether to extract features or not
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
-        
+        self.params = params
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -42,7 +42,7 @@ class rtdetr(nn.Module):
         # Load the feature extractor
         if self.extract_features:
             #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
-            self.fusion_model = FusionModel().to(self.device)
+            self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
 
 
         # Load the original RT-DETR model (can be either a .pt model or a .yaml config)
