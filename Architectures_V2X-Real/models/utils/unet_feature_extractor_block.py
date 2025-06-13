@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import torchvision.models as models
 
-"""
+
 class UNet(nn.Module):
     def __init__(self, in_channels=1):
         super(UNet, self).__init__()
@@ -72,10 +72,9 @@ class UNet(nn.Module):
 
         out = self.final_conv(d0)
         return out
+
+
 """
-
-
-
 class UNet(nn.Module):
     def __init__(self, in_channels=1):
         super(UNet, self).__init__()
@@ -127,4 +126,5 @@ class UNet(nn.Module):
         d2 = self.dec2(torch.cat([d3, x2], dim=1))
         d1 = self.dec1(torch.cat([d2, x1], dim=1))
 
-        return d1 
+        return d1
+"""

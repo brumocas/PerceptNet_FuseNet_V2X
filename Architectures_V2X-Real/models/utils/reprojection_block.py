@@ -38,7 +38,7 @@ class ReProjection(nn.Module):
         left_view_features  = x_views_features[:, 2, ...] # shape: (B, W, H)
         right_view_features = x_views_features[:, 3, ...] # shape: (B, W, H)
 
-        if True:
+        if False:
             self.view_map(input = x_views_features[:, 0, ...][0], name='Front')
             self.view_map(input = x_views_features[:, 1, ...][0], name='Back')
             self.view_map(input = x_views_features[:, 2, ...][0], name='Left')
@@ -52,8 +52,8 @@ class ReProjection(nn.Module):
         # Normalize BEV
         bev_normalized = self.normalize_bev_batch(height_max, height_mask)
 
-        if True:
-            self.view_map(input = bev_normalized[0], name='BEV')
+        if False:
+            self.view_map(input = height_max[0], name='BEV')
 
         return bev_normalized
     
@@ -226,35 +226,41 @@ class ReProjection(nn.Module):
 
     def normalize_bev_batch(self, height_max_maps, height_max_masks):
         """
-        Normalize a batch of height_max_maps with masks using min-max scaling (torch).
+        Normalize a batch of height_max_maps with masks using min-max scaling.
 
         Args:
-            height_max_maps: torch.Tensor (B, H, W) of max height BEV maps
-            height_max_masks: torch.Tensor (B, H, W) of occupancy masks (1 for valid)
+            height_max_maps: torch.Tensor (B, H, W) - BEV maps with max height values
+            height_max_masks: torch.Tensor (B, H, W) - occupancy masks (1 = valid, 0 = ignore)
 
         Returns:
-            normalized_maps: torch.Tensor (B, H, W), normalized BEV maps [0,1]
+            normalized_maps: torch.Tensor (B, H, W) - normalized maps in [0, 1]
         """
-        if self.normalization_params is None:
-            self.normalization_params = self.get_normalization_params()
+        B, H, W = height_max_maps.shape
+        normalized_maps = torch.empty_like(height_max_maps)
 
-        min_val = self.normalization_params['height_max']['min']
-        max_val = self.normalization_params['height_max']['max']
+        for i in range(B):
+            map_i = height_max_maps[i]
+            mask_i = height_max_masks[i].bool()
 
-        # Convert to tensors if needed
-        device = height_max_maps.device
-        min_val = torch.tensor(min_val, device=device, dtype=height_max_maps.dtype)
-        max_val = torch.tensor(max_val, device=device, dtype=height_max_maps.dtype)
+            if mask_i.sum() == 0:
+                # If no valid data, skip normalization
+                normalized_maps[i] = map_i
+                continue
 
-        # Normalize
-        norm_data = (height_max_maps - min_val) / (max_val - min_val + 1e-8)
-        norm_data = torch.clamp(norm_data, 0, 1)
+            valid_vals = map_i[mask_i]
+            min_val = valid_vals.min()
+            max_val = valid_vals.max()
+            print(max_val)
 
-        # Apply mask: only update valid cells, keep original where mask=0
-        normalized_maps = torch.where(height_max_masks.bool(), norm_data, height_max_maps)
+            # Normalize only valid areas
+            norm = (map_i - min_val) / (max_val - min_val + 1e-8)
+            norm = torch.clamp(norm, 0, 1)
+
+            # Only update valid pixels; keep others as-is
+            normalized_maps[i] = torch.where(mask_i, norm, map_i)
 
         return normalized_maps
-    
+
 
     def denormalize(self, normalized_tensor):
         """
