@@ -98,7 +98,7 @@ class ObjectDetectionEvaluator(ObjectDetectionClass):
 
                 # Make sure preds and gts_processed have the same length
                 assert len(preds) == len(gts_processed), f"Mismatch between predictions ({len(preds)}) and ground truths ({len(gts_processed)})"
-
+                
                 # Update metrics
                 metric.update(preds, gts_processed)
                 num_samples += len(inputs)

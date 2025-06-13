@@ -33,7 +33,7 @@ class FPVEarlyFusionDataset(basedataset.BaseDataset):
         self.pre_processor = FPVPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         self.visualize_data = visualize
-        self.eval_single_agent = True  # Parameter to test Single Agent using all GTS
+        self.eval_single_agent = False  # Parameter to test Single Agent using all GTS
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
