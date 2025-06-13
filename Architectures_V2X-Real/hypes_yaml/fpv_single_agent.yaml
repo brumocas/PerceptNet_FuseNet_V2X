@@ -23,11 +23,11 @@ preprocess:
   # options: FPVPreprocessor
   core_method: 'FPVPreprocessor'
   args:
-    width: &width 800 # Width of the inputs
-    height: &height 800 # Height of the inputs 
+    width: &width 640 # Width of the inputs
+    height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-100, -40, -10, 100, 40, 10] # lidar range for each individual cav.
-  aux_resolution: 800 # Aux resol used for the channels discretization
+  aux_resolution: 640 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -39,7 +39,7 @@ postprocess:
     height: *height
   cav_lidar_range: *cav_lidar
   order: *order
-  max_num: 200 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+  max_num: 300 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
 
 
 # data augmentation-related
