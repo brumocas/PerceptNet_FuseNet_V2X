@@ -30,6 +30,7 @@ class ReProjection(nn.Module):
     def forward(self, x_views, x_views_features):
         # Denormalize features
         denormalized_tensor = self.denormalize(x_views)
+        # Separate in each component
         front_view = denormalized_tensor[:, 0, ...] # shape: (B, W, H)
         back_view  = denormalized_tensor[:, 1, ...] # shape: (B, W, H)
         left_view  = denormalized_tensor[:, 2, ...] # shape: (B, W, H)
@@ -47,8 +48,9 @@ class ReProjection(nn.Module):
 
         # Project each view to 3D
         points_3d = self.reconstruct_points_from_views_torch(front_view, front_view_features, back_view, back_view_features, left_view, left_view_features, right_view, right_view_features)
-        # Project Back to Bev
-        height_max, height_mask = self.project_points_to_bev_map_batch(points_3d, mode='max_height_feature')
+        
+        # Project 3D to Bev
+        height_max, height_mask = self.project_points_to_bev_map_batch(points_3d, mode='avg_feature')
 
         # Normalize BEV
         bev_normalized = self.normalize_bev_batch(height_max, height_mask)
@@ -64,18 +66,16 @@ class ReProjection(nn.Module):
         left_pos, left_feat, right_pos, right_feat
         ):
         """
-        Args:
-            *_pos: (B, H, W) depth maps
-            *_feat: (B, H, W) feature maps
+        Reconstructs 3D points (x, y, z, f) from multi-view depth & feature maps.
 
         Returns:
-            torch.Tensor: (B, max_N, 4), where 4 = (x, y, z, f)
+            torch.Tensor: (B, max_N, 4)
         """
         device = front_pos.device
         _, _, H1, _, _, H2 = self.lidar_range
         img_row, img_col = self.image_size
 
-        # Fixed view geometry
+        # Geometry constants
         W1, W2 = -25, 25
         L1, L2 = -25, 25
         range_x = L2 - L1
@@ -89,25 +89,36 @@ class ReProjection(nn.Module):
         pad_before = pad_total // 2
         pad_after = pad_total - pad_before
 
-        def unpad(x):
-            return x[:, pad_before:img_row - pad_after, :]
+        def unpad(x): return x[:, pad_before:img_row - pad_after, :]
 
-        # Unpad all
+        # Unpad inputs
         front_pos, front_feat = unpad(front_pos), unpad(front_feat)
         back_pos,  back_feat  = unpad(back_pos),  unpad(back_feat)
         left_pos,  left_feat  = unpad(left_pos),  unpad(left_feat)
         right_pos, right_feat = unpad(right_pos), unpad(right_feat)
 
-        def add_points_with_features(depth_map, feat_map, axis, sign):
+        # Prepare all views
+        depth_maps = [front_pos, back_pos, left_pos, right_pos]
+        feat_maps  = [front_feat, back_feat, left_feat, right_feat]
+        axis_types = ['front', 'front', 'side', 'side']
+        signs      = [1, -1, 1, -1]
+
+        # Collect all valid points
+        all_points = []
+        all_batch_ids = []
+
+        for depth_map, feat_map, axis, sign in zip(depth_maps, feat_maps, axis_types, signs):
             B, H, W = depth_map.shape
             mask = depth_map != 0
 
-            valid = mask.nonzero(as_tuple=False)  # [N, 3] = (b, v, u)
-            b = valid[:, 0]
-            v = valid[:, 1]
-            u = valid[:, 2]
+            # Get all valid indices
+            valid_idx = mask.nonzero(as_tuple=False)
+            b = valid_idx[:, 0]
+            v = valid_idx[:, 1]
+            u = valid_idx[:, 2]
+
             d = depth_map[b, v, u].float()
-            f = feat_map[b, v, u].float()  # feature value at (v, u)
+            f = feat_map[b, v, u].float()
 
             if axis == 'front':
                 x = d * sign
@@ -118,50 +129,60 @@ class ReProjection(nn.Module):
                 x = u.float() / scale_x + L1
                 z = (self.aux_resol - v.float()) / scale_z + H1
 
-            pts = torch.stack([x, y, z, f], dim=-1)  # [N, 4]
-            return b, pts
-
-        batch_ids = []
-        all_points = []
-
-        for view_pos, view_feat, axis, sign in [
-            (front_pos, front_feat, 'front', +1),
-            (back_pos,  back_feat,  'front', -1),
-            (left_pos,  left_feat,  'side',  +1),
-            (right_pos, right_feat, 'side',  -1),
-        ]:
-            b_ids, pts = add_points_with_features(view_pos, view_feat, axis, sign)
-            batch_ids.append(b_ids)
+            pts = torch.stack((x, y, z, f), dim=-1)
             all_points.append(pts)
+            all_batch_ids.append(b)
 
-        all_batch_ids = torch.cat(batch_ids, dim=0)
-        all_points = torch.cat(all_points, dim=0)
+        # Combine everything
+        all_points = torch.cat(all_points, dim=0)        # (N, 4)
+        all_batch_ids = torch.cat(all_batch_ids, dim=0)  # (N,)
 
         B = front_pos.shape[0]
-        batch_points = [all_points[all_batch_ids == b] for b in range(B)]
-        max_points = max(p.shape[0] for p in batch_points)
+        counts = torch.bincount(all_batch_ids, minlength=B)  # (B,)
+        max_N = counts.max().item()
 
-        padded_points = torch.stack([
-            torch.cat([p, torch.zeros(max_points - p.shape[0], 4, device=p.device)], dim=0)
-            for p in batch_points
-        ], dim=0)  # shape: (B, max_N, 4)
+        # Generate flat indices to scatter points into padded tensor
+        offsets = torch.zeros_like(counts)
+        offsets[1:] = counts.cumsum(dim=0)[:-1]
+        indices = torch.zeros_like(all_batch_ids)
+        indices = torch.zeros_like(all_batch_ids)
+        indices.scatter_add_(0, all_batch_ids, torch.ones_like(indices))
 
-        return padded_points
+        # Build gather index per point (per batch slot)
+        sorted_ids = all_batch_ids.argsort()
+        sorted_batch = all_batch_ids[sorted_ids]
+        sorted_points = all_points[sorted_ids]
 
-    
-    def project_points_to_bev_map_batch(self, batch_points, mode='max_height_feature'):
+        # Create a tensor (B, max_N, 4) and fill via indexing
+        padded = torch.zeros((B, max_N, 4), device=device)
+        batch_counts = torch.zeros(B, dtype=torch.long, device=device)
+
+        # Compute flat indices
+        flat_indices = torch.arange(sorted_ids.shape[0], device=device)
+        batch_offsets = torch.zeros(B, device=device, dtype=torch.long)
+        batch_offsets[1:] = counts.cumsum(0)[:-1]
+
+        rel_indices = flat_indices - batch_offsets[sorted_batch]
+
+        # Use advanced indexing to scatter
+        padded[sorted_batch, rel_indices] = sorted_points
+
+        return padded
+
+
+    def project_points_to_bev_map_batch(self, batch_points, mode='max_feature'):
         """
         Projects 3D points with features into BEV using either:
-            - feature at max height
-            - average feature per cell
+            - feature at max feature value per BEV cell
+            - average feature per BEV cell
 
         Args:
-            batch_points (Tensor): (B, N, 4) tensor with (x, y, z, feature)
-            mode (str): 'max_height_feature' or 'avg_feature'
+            batch_points (Tensor): (B, N, 4) with (x, y, z, feature)
+            mode (str): 'max_feature' or 'avg_feature'
 
         Returns:
-            bev_map (B, H, W): Feature BEV
-            mask (B, H, W): Occupancy mask
+            bev_map (Tensor): (B, H, W) Feature BEV map
+            mask (Tensor): (B, H, W) Occupancy mask (uint8)
         """
         L1, W1, H1, L2, W2, H2 = self.lidar_range
         img_row, img_col = self.image_size
@@ -174,56 +195,69 @@ class ReProjection(nn.Module):
         scale_x = img_col / range_x
         scale_y = img_row / range_y
 
-        # Init output maps
-        bev_map = torch.zeros((B, img_row, img_col), dtype=torch.float32, device=device)
-        mask = torch.zeros((B, img_row, img_col), dtype=torch.uint8, device=device)
+        # Extract coordinates and features
+        x, y, z, f = batch_points[..., 0], batch_points[..., 1], batch_points[..., 2], batch_points[..., 3]
 
-        for b in range(B):
-            points = batch_points[b]  # (N, 4)
-            x, y, z, f = points[:, 0], points[:, 1], points[:, 2], points[:, 3]
+        # Convert to BEV grid coordinates
+        u = ((x - L1) * scale_x).long()
+        v = img_row - ((y - W1) * scale_y).long()
 
-            u = ((x - L1) * scale_x).long()
-            v = img_row - ((y - W1) * scale_y).long()
+        # Filter valid points inside BEV boundaries
+        valid = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
+        u, v, z, f = u[valid], v[valid], z[valid], f[valid]
+        b = valid.nonzero(as_tuple=False)[:, 0]
 
-            valid = (u >= 0) & (u < img_col) & (v >= 0) & (v < img_row)
-            u, v, z, f = u[valid], v[valid], z[valid], f[valid]
+        # Flatten indices for (batch, row, col)
+        lin_idx = b * (img_row * img_col) + v * img_col + u
 
-            lin_idx = v * img_col + u
-            unique_idx, inverse_idx = torch.unique(lin_idx, return_inverse=True)
+        # Prepare flat BEV map and mask
+        bev_flat = torch.zeros(B * img_row * img_col, device=device)
+        mask_flat = torch.zeros_like(bev_flat, dtype=torch.bool)
 
-            rows = unique_idx // img_col
-            cols = unique_idx % img_col
+        if mode == 'max_feature':
+            # Sort features descending so max features come first
+            sort_f, sort_idx = f.sort(descending=True)
+            lin_idx = lin_idx[sort_idx]
+            f = sort_f
 
-            if mode == 'max_height_feature':
-                # Max z and corresponding f per cell
-                max_z = torch.full((unique_idx.shape[0],), -float('inf'), device=device)
-                max_f = torch.full((unique_idx.shape[0],), 0.0, device=device)
+            # Workaround for torch.unique to find first occurrence:
+            # After sorting, identical lin_idx values are grouped,
+            # so the first occurrence per lin_idx is the first time it appears in sorted lin_idx.
+            # Create a mask where True means the lin_idx is different from previous element
+            unique_mask = torch.ones_like(lin_idx, dtype=torch.bool)
+            unique_mask[1:] = lin_idx[1:] != lin_idx[:-1]
 
-                for i in range(z.shape[0]):
-                    idx = inverse_idx[i]
-                    if z[i] > max_z[idx]:
-                        max_z[idx] = z[i]
-                        max_f[idx] = f[i]
+            # Select only first occurrence indices
+            selected_lin_idx = lin_idx[unique_mask]
+            selected_f = f[unique_mask]
 
-                bev_map[b][rows, cols] = max_f
-                mask[b][rows, cols] = 1
+            # Assign max feature per cell
+            bev_flat[selected_lin_idx] = selected_f
+            mask_flat[selected_lin_idx] = True
 
-            elif mode == 'avg_feature':
-                sum_f = torch.zeros_like(unique_idx, dtype=torch.float32)
-                count = torch.zeros_like(unique_idx, dtype=torch.float32)
+        elif mode == 'avg_feature':
+            # Sum features and count points per cell
+            sum_f = torch.zeros_like(bev_flat)
+            count = torch.zeros_like(bev_flat)
 
-                sum_f = sum_f.scatter_add(0, inverse_idx, f)
-                count = count.scatter_add(0, inverse_idx, torch.ones_like(f))
+            sum_f.scatter_add_(0, lin_idx, f)
+            count.scatter_add_(0, lin_idx, torch.ones_like(f))
 
-                avg_f = sum_f / (count + 1e-6)
-                bev_map[b][rows, cols] = avg_f
-                mask[b][rows, cols] = 1
+            avg_f = sum_f / (count + 1e-6)  # Avoid div by zero
+            nonzero_mask = count > 0
 
-            else:
-                raise ValueError(f"Invalid mode: {mode}")
+            bev_flat[nonzero_mask] = avg_f[nonzero_mask]
+            mask_flat[nonzero_mask] = True
+
+        else:
+            raise ValueError(f"Invalid mode: {mode}")
+
+        # Reshape flat BEV map and mask back to (B, H, W)
+        bev_map = bev_flat.view(B, img_row, img_col)
+        mask = mask_flat.view(B, img_row, img_col).to(dtype=torch.uint8)
 
         return bev_map, mask
-    
+
 
     def normalize_bev_batch(self, height_max_maps, height_max_masks):
         """
