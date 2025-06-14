@@ -21,7 +21,8 @@ class FusionModel(nn.Module):
             classes=1, # This sets up the default segmentation_head
             activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
             encoder_depth=4,
-            decoder_channels=(64, 32, 16, 8) # Smaller decoder channels
+            decoder_channels=(64, 32, 16, 8), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
         )
         u_net_f.segmentation_head = nn.Identity()
 
@@ -32,7 +33,8 @@ class FusionModel(nn.Module):
             classes=1, # This sets up the default segmentation_head
             activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
             encoder_depth=4,
-            decoder_channels=(64, 32, 16, 8) # Smaller decoder channels
+            decoder_channels=(64, 32, 16, 8), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
         )
         u_net_b.segmentation_head = nn.Identity()
 
@@ -43,7 +45,8 @@ class FusionModel(nn.Module):
             classes=1, # This sets up the default segmentation_head
             activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
             encoder_depth=4,
-            decoder_channels=(64, 32, 16, 8) # Smaller decoder channels
+            decoder_channels=(64, 32, 16, 8), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
         )
         u_net_l.segmentation_head = nn.Identity()
 
@@ -54,9 +57,19 @@ class FusionModel(nn.Module):
             classes=1, # This sets up the default segmentation_head
             activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
             encoder_depth=4,
-            decoder_channels=(64, 32, 16, 8) # Smaller decoder channels
+            decoder_channels=(64, 32, 16, 8), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
         )
         u_net_r.segmentation_head = nn.Identity()
+
+        # Single Feature Extractors
+        self.front_extractor = u_net_f
+        self.back_extractor = u_net_b
+        self.left_extractor = u_net_l
+        self.right_extractor = u_net_r
+
+        # Load reprojection params
+        self.preprocess_params = preprocess_params
 
         # Single Feature Extractors
         self.front_extractor = u_net_f
