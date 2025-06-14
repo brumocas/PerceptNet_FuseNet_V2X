@@ -21,7 +21,7 @@ class yolo(nn.Module):
     """
     YoloV12 model class for model training and model loading
     """
-    def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, reprojection=False):
+    def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, reprojection=False, params=None):
         """
         Init class
         """
@@ -41,6 +41,7 @@ class yolo(nn.Module):
         self.reprojection = reprojection # Whether to reprojected features to BEV or not
         self.reprojection_loss_criteria = F.l1_loss # Reprojection loss
         self.reprojection_loss_criteria_hyperparam = 50 # Reprojection loss hyperparameter
+        self.params = params
 
         # Name to select COCO pretrained weights
         assert self.name in ["yolo11n.pt", "yolo11s.pt", "yolo11m.pt", "yolo11l.pt", "yolo11x.pt", 
@@ -53,8 +54,8 @@ class yolo(nn.Module):
         
         # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
-            self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
-            #self.fusion_model = FusionModel().to(self.device)
+            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
+            self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
 
         # Load the BEV compressor model
         if self.reprojection:
@@ -111,8 +112,8 @@ class yolo(nn.Module):
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # NOTE: FPV feature extractor
-            x = self.feature_extractor(x)
-            #x = self.fusion_model(x)
+            #x = self.feature_extractor(x)
+            x = self.fusion_model(x)
             reprojection_loss = 0
             
         # Compress features (NOTE: Only available in GBEV architecture)

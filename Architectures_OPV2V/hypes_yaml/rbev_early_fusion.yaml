@@ -2,8 +2,8 @@ name: rbev_early_fusion
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
-#test_dir: "../Datasets/OPV2V/test_culver_city"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
 #root_dir: "/data/v2x/OPV2V/train"
@@ -55,7 +55,7 @@ preprocess:
     height: &height 800 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
-  aux_resolution: 320 # Aux resol used for the channels discretization
+  aux_resolution: 0 # Aux resol used for the channels discretization
 
 
 # postprocess-related
@@ -100,7 +100,7 @@ model:
     num_channels: 3 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 1 # Batch size
+    batch_size: 2 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs

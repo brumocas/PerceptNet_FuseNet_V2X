@@ -568,10 +568,10 @@ class FPVPreprocessor(BasePreprocessor):
                 # Normalization params for distance
                 "height_max": {"min": H1, "max": H2}, 
                 "height_std": {"min": 0.0, "max": (H2 - H1)/2},
-                "front_positive": {"min": 0.0, "max": L2/2},
-                "front_negative": {"min": 0.0, "max": -L1/2}, 
-                "side_positive": {"min": 0.0, "max": W2/2},
-                "side_negative": {"min": 0.0, "max": -W1/2}
+                "front_positive": {"min": 0.0, "max": L2},
+                "front_negative": {"min": 0.0, "max": -L1}, 
+                "side_positive": {"min": 0.0, "max": W2},
+                "side_negative": {"min": 0.0, "max": -W1}
         }
     
 
