@@ -16,7 +16,7 @@ class rtdetr(nn.Module):
     """
     RT-DETR model class for model training and model loading
     """
-    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False, reprojection=False):
+    def __init__(self, name, nc=80, nd=100, nq=300, input_channels=3, conf_thres=0.25, predict=False, extract_features=False, reprojection=False, params=None):
         """
         Init class
         """
@@ -34,6 +34,7 @@ class rtdetr(nn.Module):
         self.loss_criteria = RTDETRDetectionLoss(nc=self.nc, use_vfl=True).to(self.device) # RT-DETR loss
         self.reprojection_loss_criteria = F.l1_loss # Reprojection loss
         self.reprojection_loss_criteria_hyperparam = 50 # Reprojection loss hyperparameter
+        self.params = params
 
         # Ensure the provided model name is valid
         assert self.name in [
@@ -44,7 +45,7 @@ class rtdetr(nn.Module):
         # Load the feature extractor
         if self.extract_features:
             #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
-            self.fusion_model = FusionModel().to(self.device)
+            self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
 
         # Load the BEV compressor model
         if self.reprojection:

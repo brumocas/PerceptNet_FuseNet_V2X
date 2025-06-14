@@ -50,16 +50,17 @@ class ObjectDetectionTime(ObjectDetectionClass):
             dataloader_iter = iter(dataloader)
 
             for _ in tqdm(range(num_inferences), desc="Running Inference"):
+
                 try:
                     batch = next(dataloader_iter)
                 except StopIteration:
                     break
 
-                inputs, _ = list(batch['ego'].values())[:2]
-                inputs = inputs.to(self.device).float()
-
                 torch.cuda.synchronize()
                 start = time.perf_counter()
+
+                inputs, _ = list(batch['ego'].values())[:2]
+                inputs = inputs.to(self.device).float()
 
                 _ = self.model(inputs)
 

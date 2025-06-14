@@ -18,7 +18,7 @@ class yolo(nn.Module):
     """
     Yolo model class for model training and model loading
     """
-    def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False):
+    def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, params=None):
         """
         Init class
         """
@@ -35,6 +35,7 @@ class yolo(nn.Module):
         self.iou_thres = iou_thres # IOU threshold
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Device for training
         self.extract_features = extract_features # Whether to extract features or not (NOTE: Only available in FPV architecture)
+        self.params = params
 
         # Name to select COCO pretrained weights
         assert self.name in ["yolo11n.pt", "yolo11s.pt", "yolo11m.pt", "yolo11l.pt", "yolo11x.pt", 
@@ -48,7 +49,7 @@ class yolo(nn.Module):
         # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
             #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
-            self.fusion_model = FusionModel().to(self.device)
+            self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
 
         # Adapt model to the number of input channels
         self.original_model.model.model[0].conv = nn.Conv2d(in_channels=self.nic,
