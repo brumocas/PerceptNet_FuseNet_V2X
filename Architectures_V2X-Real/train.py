@@ -45,7 +45,7 @@ class ObjectDetectionTrainer(ObjectDetectionClass):
             outf=self.saved_outf,
             summary_name=self.summary_name,
             #mixed_precision=False # TODO: Giving nan loss sometimes
-            mixed_precision=True
+            mixed_precision=False
         )
 
 
