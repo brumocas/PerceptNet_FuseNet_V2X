@@ -14,7 +14,7 @@ class FusionModel(nn.Module):
         # Feature Extractor
         self.feature_extractor = FeatureExtractor(in_channels=4)
         """
-        """
+        
         self.u_net =  smp.Unet(
             encoder_name="mobilenet_v2",
             encoder_weights="imagenet",
@@ -26,17 +26,15 @@ class FusionModel(nn.Module):
             decoder_interpolation='nearest-exact'
         )
         self.u_net.segmentation_head = nn.Identity()
-        """
 
         # Single Feature Extractors
-        self.extractor = SparseUNet()
-        #self.extractor = self.u_net
+        self.extractor = self.u_net
 
         # Load reprojection params
         self.preprocess_params = preprocess_params
 
         # Re-Projection BEV Block
-        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=False)
+        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=True)
         
         
     def forward(self, x):
