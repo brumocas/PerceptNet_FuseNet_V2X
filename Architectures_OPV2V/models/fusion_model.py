@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from models.utils.reprojection_block import ReProjection
 import segmentation_models_pytorch as smp
-from models.utils.sparse_unet_block import SparseUNet
+
 
 class FusionModel(nn.Module):
     def __init__(self, preprocess_params):
@@ -14,15 +14,15 @@ class FusionModel(nn.Module):
         # Feature Extractor
         self.feature_extractor = FeatureExtractor(in_channels=4)
         """
-        
+
         self.u_net =  smp.Unet(
             encoder_name="mobilenet_v2",
             encoder_weights="imagenet",
             in_channels=1,
             classes=1, # This sets up the default segmentation_head
             activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
-            encoder_depth=4,
-            decoder_channels=(64, 32, 16, 8), # Smaller decoder channels
+            encoder_depth=5,
+            decoder_channels=(64, 32, 16, 8, 1), # Smaller decoder channels
             decoder_interpolation='nearest-exact'
         )
         self.u_net.segmentation_head = nn.Identity()
