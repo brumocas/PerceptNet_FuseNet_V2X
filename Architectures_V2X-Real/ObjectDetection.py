@@ -7,6 +7,8 @@ from models.rtdetr_model import rtdetr
 from models.yolov12_model import yolo
 from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from data_utils.datasets.fpvearlyfusiondataset import FPVEarlyFusionDataset
+from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
+from data_utils.datasets.bevearlyfusiondataset import BEVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
 
 
@@ -101,6 +103,10 @@ class ObjectDetectionClass(object):
             self.dataset = FPVSingleAgentDataset
         elif self.name == "fpv_early_fusion":
             self.dataset = FPVEarlyFusionDataset
+        elif self.name == "bev_single_agent":
+            self.dataset = BEVSingleAgentDataset
+        elif self.name == "bev_early_fusion":
+            self.dataset = BEVEarlyFusionDataset
         else:
             raise ValueError(f"Unsupported dataset name: {self.name}")
     
