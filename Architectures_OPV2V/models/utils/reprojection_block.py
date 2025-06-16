@@ -10,6 +10,7 @@ import torch.nn.functional as F
 import numpy as np
 import cv2
 import os
+import matplotlib.pyplot as plt
 
 
 class ReProjection(nn.Module):
@@ -41,6 +42,8 @@ class ReProjection(nn.Module):
         right_view_features = x_views_features[:, 3, ...] # shape: (B, W, H)
 
         if self.visualize:
+            #plt.imshow(x_views_features[0, 0, :, :].detach().cpu().numpy(), cmap='jet')
+            #plt.show()
             self.view_map(input = x_views_features[:, 0, ...][0], name='Front')
             self.view_map(input = x_views_features[:, 1, ...][0], name='Back')
             self.view_map(input = x_views_features[:, 2, ...][0], name='Left')
