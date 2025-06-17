@@ -34,7 +34,7 @@ class FusionModel(nn.Module):
         self.preprocess_params = preprocess_params
 
         # Re-Projection BEV Block
-        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=True)
+        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=False)
         
         
     def forward(self, x):
