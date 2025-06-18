@@ -14,7 +14,7 @@ class FusionModel(nn.Module):
         # Feature Extractor
         self.feature_extractor = FeatureExtractor(in_channels=4)
         """
-
+        """
         self.u_net =  smp.Unet(
             encoder_name="mobilenet_v2",
             encoder_weights="imagenet",
@@ -29,12 +29,65 @@ class FusionModel(nn.Module):
 
         # Single Feature Extractors
         self.extractor = self.u_net
+        """
+        
+        self.f_u_net =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+            encoder_depth=5,
+            decoder_channels=(64, 32, 16, 8, 1), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
+        )
+        self.f_u_net.segmentation_head = nn.Identity()
+
+
+        self.b_u_net =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+            encoder_depth=5,
+            decoder_channels=(64, 32, 16, 8, 1), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
+        )
+        self.b_u_net.segmentation_head = nn.Identity()
+
+
+        self.l_u_net =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+            encoder_depth=5,
+            decoder_channels=(64, 32, 16, 8, 1), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
+        )
+        self.l_u_net.segmentation_head = nn.Identity()
+
+
+        self.r_u_net =  smp.Unet(
+            encoder_name="mobilenet_v2",
+            encoder_weights="imagenet",
+            in_channels=1,
+            classes=1, # This sets up the default segmentation_head
+            activation=None, # Set activation to None if you want raw logits from the head, or it doesn't matter if you remove it.
+            encoder_depth=5,
+            decoder_channels=(64, 32, 16, 8, 1), # Smaller decoder channels
+            decoder_interpolation='nearest-exact'
+        )
+        self.r_u_net.segmentation_head = nn.Identity()
+
 
         # Load reprojection params
         self.preprocess_params = preprocess_params
 
         # Re-Projection BEV Block
-        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=False)
+        self.reprojection = ReProjection(preprocess_params=self.preprocess_params, visualize=True)
         
         
     def forward(self, x):
@@ -63,10 +116,15 @@ class FusionModel(nn.Module):
         x_views = torch.cat((x_front, x_back, x_left, x_right), dim=1)
 
         # Extract features
-        x_front_features = self.extractor(x_front)
-        x_back_features = self.extractor(x_back)
-        x_left_features = self.extractor(x_left)
-        x_right_features = self.extractor(x_right)
+        #x_front_features = self.extractor(x_front)
+        #x_back_features = self.extractor(x_back)
+        #x_left_features = self.extractor(x_left)
+        #x_right_features = self.extractor(x_right)
+        # Extract features
+        x_front_features = self.f_u_net(x_front)
+        x_back_features = self.b_u_net(x_back)
+        x_left_features = self.l_u_net(x_left)
+        x_right_features = self.r_u_net(x_right)
 
         # Concat vertical features
         x_views_features = torch.cat((x_front_features, x_back_features, x_left_features, x_right_features), dim=1)
