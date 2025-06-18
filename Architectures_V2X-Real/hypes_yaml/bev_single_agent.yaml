@@ -27,7 +27,6 @@ preprocess:
     height: &height 640 # Height of the inputs 
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-100, -40, -10, 100, 40, 10] # lidar range for each individual cav.
-  aux_resolution: 640 # Aux resol used for the channels discretization
 
 
 # postprocess-related

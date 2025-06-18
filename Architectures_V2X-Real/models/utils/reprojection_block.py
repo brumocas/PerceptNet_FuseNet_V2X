@@ -54,12 +54,12 @@ class ReProjection(nn.Module):
 
         # Normalize BEV
         bev_normalized = self.normalize_bev_batch(height_max, height_mask)
-        
+
+        # View computed        
         if self.visualize:
             self.view_map(input = bev_normalized[0], name='BEV')
 
         return bev_normalized
-    
 
     def reconstruct_points_from_views_torch(
         self, front_pos, front_feat, back_pos, back_feat,
