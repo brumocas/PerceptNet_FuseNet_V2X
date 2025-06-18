@@ -35,7 +35,7 @@ yaml_parser: "load_rv_params"
 preprocess:
   # options: RVPreprocessor
   core_method: 'RVPreprocessor'
-  interpolate: True # True or False
+  interpolate: False # True or False
   shift:  &shift 1.571 # RV image shift in radians
   args:
     fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
@@ -43,7 +43,7 @@ preprocess:
     #azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
     width: &width 640  # Width of the range image
     height: &height  64 # Height of the range image (number of LiDAR channels)
-    aux_height: &aux_height  640 # Height of the final range image
+    aux_height: &aux_height  64 # Height of the final range image
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 

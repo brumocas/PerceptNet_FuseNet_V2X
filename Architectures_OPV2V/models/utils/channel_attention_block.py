@@ -99,18 +99,6 @@ class OutputBlock(nn.Module):
         )
 
     def forward(self, x, x_skip):
-        # x: [B, N, embed_dim], x_skip: [B, in_channels, H, W]
-        B, N, C = x.shape
-        H = W = self.patch_grid_size
-
-        x = x.transpose(1, 2).view(B, C, H, W)
-        x_up = self.proj_back(x)                # → [B, out_channels, H*ps, W*ps]
-        x_skip_proj = self.skip_proj(x_skip)    # → [B, out_channels, H*ps, W*ps]
-
-        return x_up + x_skip_proj
-
-
-    def forward(self, x, x_skip):
         # x: [B, N, embed_dim] where N = patch_grid_size^2
         B, N, C = x.shape
         H = W = self.patch_grid_size
@@ -118,14 +106,15 @@ class OutputBlock(nn.Module):
         x = x.transpose(1, 2).contiguous().view(B, C, H, W)  # [B, C, H, W]
         x_up = self.proj_back(x)  # upsampled to [B, out_channels, H*patch_size, W*patch_size]
 
-        x_skip_proj = self.skip_proj(x_skip)  # project input for skip
+        #x_skip_proj = self.skip_proj(x_skip)  # project input for skip
 
-        out = x_up + x_skip_proj  # sum skip connection
+        #out = x_up + x_skip_proj  # sum skip connection
+        out = x_up
         return out
 
 # ----------- Full Fusion Model -----------
 class FusionTransformer(nn.Module):
-    def __init__(self, in_channels=2, out_channels=1, embed_dim=256, patch_size=16, n_head=4, n_layers=1, image_size=640):
+    def __init__(self, in_channels=1, out_channels=1, embed_dim=256, patch_size=16, n_head=4, n_layers=1, image_size=640):
         super().__init__()
         self.patch_embed = PatchEmbedding(in_channels, embed_dim, patch_size, image_size)
         self.transformer_blocks = nn.Sequential(*[

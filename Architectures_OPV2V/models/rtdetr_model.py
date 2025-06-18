@@ -85,12 +85,13 @@ class rtdetr(nn.Module):
         - batch: Dictionary to handle denoising during training from create_batch_dict function
         """
 
+        reprojection_loss = 0
         # Extract features (NOTE: Only available in FPV architecture)
         if self.extract_features:
             # NOTE: FPV feature extractor
             #x = self.feature_extractor(x)
             x = self.fusion_model(x)
-            reprojection_loss = 0
+            
             
         # Compress features (NOTE: Only available in GBEV architecture)
         elif self.reprojection:
