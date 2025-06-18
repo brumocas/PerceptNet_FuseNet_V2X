@@ -41,8 +41,8 @@ class SparseFeatureExtractor(nn.Module):
             self.dec_convs.append(nn.Conv2d(in_ch, out_ch, kernel_size, padding=self.padding))
             self.dec_bns.append(nn.BatchNorm2d(out_ch))
         
-        print(f"Encoder channels: {' -> '.join(map(str, enc_channels))}")
-        print(f"Decoder channels: {' -> '.join(map(str, dec_channels))}")
+        #print(f"Encoder channels: {' -> '.join(map(str, enc_channels))}")
+        #print(f"Decoder channels: {' -> '.join(map(str, dec_channels))}")
         
     def forward(self, x):
         """
