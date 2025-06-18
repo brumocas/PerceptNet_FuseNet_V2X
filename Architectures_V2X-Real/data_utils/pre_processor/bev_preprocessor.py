@@ -24,8 +24,6 @@ class BEVPreprocessor(BasePreprocessor):
         self.lidar_range = self.params['cav_lidar_range']  # Expecting (x_min, x_max, y_min, y_max, z_min, z_max)
         self.order = self.params['order']
         self.normalization_params = None
-        self.aux_resol = self.params['aux_resolution']
-
 
     def process_pcd_projection(self, pcd_points):
         """
