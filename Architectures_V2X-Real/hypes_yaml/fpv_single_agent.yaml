@@ -2,7 +2,7 @@ name: fpv_single_agent
 # V2X-Real Dataset
 #root_dir: "../Datasets/V2X-Real/train"
 #validate_dir: "../Datasets/V2X-Real/val"
-#test_dir: "../Datasets/V2X-Real/test"
+3test_dir: "../Datasets/V2X-Real/test"
 
 # V2X-Real Dataset Server
 root_dir: "/data/v2x/V2X-Real/train"
@@ -21,6 +21,7 @@ yaml_parser: "load_tpv_params" # Same as tpv_load_params
 # preprocess-related
 preprocess:
   # options: FPVPreprocessor
+  voxelize: True
   core_method: 'FPVPreprocessor'
   args:
     width: &width 640 # Width of the inputs
@@ -72,5 +73,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_rt-detr_1_v2x-real_sp' # Training summary name
+    summary_name: 'fpv_single_agent_rt-detr_1_v2x-real_sc' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

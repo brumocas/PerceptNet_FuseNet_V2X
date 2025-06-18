@@ -23,6 +23,7 @@ max_distance_to_ego: 50 # Default is 50m in V2X-Real
 # preprocess-related
 preprocess:
   # options: FPVPreprocessor
+  voxelize: True
   core_method: 'FPVPreprocessor'
   args:
     width: &width 640 # Width of the inputs
@@ -66,7 +67,7 @@ model:
   args:
     extract_features: True
     num_classes: 3 # Model number of classes
-    num_channels: 6 # Input model number of channels
+    num_channels: 3 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
     batch_size: 8 # Batch size
@@ -74,5 +75,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_early_fusion_rt-detr_1_v2x-real_sp' # Training summary name
+    summary_name: 'fpv_early_fusion_rt-detr_1_v2x-real_sc' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
