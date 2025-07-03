@@ -10,7 +10,6 @@ from ultralytics.utils.loss import v8DetectionLoss
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
-from models.utils.feature_extractor_block import FeatureExtractor
 from models.fusion_model import FusionModel
 from types import SimpleNamespace
 
@@ -48,7 +47,6 @@ class yolo(nn.Module):
         
         # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
-            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
             self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
 
         # Adapt model to the number of input channels
@@ -99,10 +97,8 @@ class yolo(nn.Module):
         - x: Input model data tensor
         - batch: Dictionary to handle denoising during training from create_batch_dict function
         """
-        # Extract features (NOTE: Only available in FPV architecture)
+        # Extract features
         if self.extract_features:
-            # NOTE: FPV feature extractor
-            #x = self.feature_extractor(x)
             x = self.fusion_model(x)
 
         y = []
@@ -244,7 +240,7 @@ class yolo(nn.Module):
         return batch
 
 
-    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WU=None, warm_up_epochs = 5, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
+    def train(self, train_dataloader, validation_dataloader, optimizer, validation_metric='loss', scheduler_ROP=None, scheduler_WU=None, warm_up_epochs=5, num_epochs=30, outf='runs', summary_name='test_model', mixed_precision=True):
             """
             Yolo training loop with validation loss and tqdm progress bar.
 
@@ -290,7 +286,8 @@ class yolo(nn.Module):
                     target_dict = self.create_batch_dict(targets)
                     for key, value in target_dict.items():
                             target_dict[key] = value.to(self.device)
-                    
+                    print("Target dict keys:", target_dict)
+
                     # Clear gradients for correct computation
                     optimizer.zero_grad()
 
