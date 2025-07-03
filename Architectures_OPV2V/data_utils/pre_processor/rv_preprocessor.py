@@ -96,14 +96,14 @@ class RVPreprocessor(BasePreprocessor):
         
         # Initialize the range-view and intensity-view images
         range_view = np.full((self.height, self.width), np.inf, dtype=np.float32)
-        intensity_view = np.zeros((self.height, self.width), dtype=np.float32)
+        #intensity_view = np.zeros((self.height, self.width), dtype=np.float32)
         
         # Use advanced indexing to fill the range-view image with the nearest point's range
         np.minimum.at(range_view, (row_indices, col_indices), r)
         
         # Update intensity where the range value was updated
         valid_mask = range_view[row_indices, col_indices] == r
-        intensity_view[row_indices[valid_mask], col_indices[valid_mask]] = intensity[valid_mask]
+        #intensity_view[row_indices[valid_mask], col_indices[valid_mask]] = intensity[valid_mask]
         
         # Replace infinite values in range_view with zero for visualization
         range_view[range_view == np.inf] = 0
@@ -121,13 +121,16 @@ class RVPreprocessor(BasePreprocessor):
                                 mode='constant', 
                                 constant_values=0)
         
+        """
         intensity_view_padded = np.pad(intensity_view, 
                                     ((pad_top, pad_bottom), (0, 0)), 
                                     mode='constant', 
                                     constant_values=0)
+        """
         
         # RV image with padding
-        self.input = np.array([range_view_padded, intensity_view_padded])
+        #self.input = np.array([range_view_padded, intensity_view_padded])
+        self.input = np.array([range_view_padded])
 
 
     def shift(self, azimuth_shift_radians):
@@ -151,7 +154,7 @@ class RVPreprocessor(BasePreprocessor):
 
         # Perform circular shift on input data
         self.input[0] = np.roll(self.input[0], pixel_shift, axis=1)  # Shift range
-        self.input[1] = np.roll(self.input[1], pixel_shift, axis=1)  # Shift intensity
+        #self.input[1] = np.roll(self.input[1], pixel_shift, axis=1)  # Shift intensity
 
 
     def interpolate(self):
@@ -214,19 +217,20 @@ class RVPreprocessor(BasePreprocessor):
         # Normalize range values to [0, resolution] for grayscale or colormap mapping
         range_image = cv2.normalize(self.input[0], None, 0, resolution, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
         # Normalize range values to [0, resolution] for grayscale or colormap mapping
-        intensity_image = cv2.normalize(self.input[1], None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+        #intensity_image = cv2.normalize(self.input[1], None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
 
         if colormap is None:
             # Create a grayscale image
             range_image = range_image
-            intensity_image = intensity_image
+            #intensity_image = intensity_image
         elif colormap=="VIRIDIS":
             # Apply the colormap
             range_image = cv2.applyColorMap(range_image, cv2.COLORMAP_VIRIDIS)
             # Apply the colormap
-            intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
+            #intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
 
-        return range_image, intensity_image
+        #return range_image, intensity_image
+        return range_image
 
 
     def normalize(self):
@@ -263,5 +267,6 @@ class RVPreprocessor(BasePreprocessor):
     @staticmethod
     def alias(itr):
         """Assigns alias names based on index"""
-        alias_map = {0: 'range', 1:'intensity'}
+        #alias_map = {0: 'range', 1:'intensity'}
+        alias_map = {0: 'range'}
         return alias_map.get(itr, f"feature_{itr}")  # Default to feature_X if unknown

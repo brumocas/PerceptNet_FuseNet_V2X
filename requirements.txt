@@ -1,5 +1,4 @@
 # Python version 3.12.5
-# For rt-detr
 absl-py==2.1.0
 addict==2.4.0
 asttokens==3.0.0

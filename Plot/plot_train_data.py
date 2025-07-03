@@ -22,13 +22,13 @@ def save_training_loss_plot(all_train_losses, file_labels, dataset_name):
     plt.figure(figsize=(7, 5))
     for i, losses in enumerate(all_train_losses):
         plt.plot(range(1, len(losses) + 1), losses, label=file_labels[i])
-    plt.title(f'Training Loss - {dataset_name}')
+    #plt.title(f'Training Loss - {dataset_name}')
     plt.xlabel('Epoch')
     plt.ylabel('Loss')
-    plt.grid(True)
+    #plt.grid(True)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(f"train_loss_{dataset_name}.png")
+    plt.savefig(f"train_loss_{dataset_name}.pdf")
     plt.close()
 
 
@@ -36,26 +36,26 @@ def save_validation_metric_plot(all_val_metrics, file_labels, dataset_name):
     plt.figure(figsize=(7, 5))
     for i, metrics in enumerate(all_val_metrics):
         plt.plot(range(1, len(metrics) + 1), metrics, label=file_labels[i])
-    plt.title(f'Validation Metric - {dataset_name}')
+    #plt.title(f'Validation Metric - {dataset_name}')
     plt.xlabel('Epoch')
     ylabel = 'AP@0.5' if dataset_name == "OPV2V" else 'mAP@0.3'
     plt.ylabel(ylabel)
-    plt.grid(True)
+    #plt.grid(True)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(f"val_metric_{dataset_name}.png")
+    plt.savefig(f"val_metric_{dataset_name}.pdf")
     plt.close()
 
 
 if __name__ == "__main__":
-    #dataset = "OPV2V"
-    dataset = "V2X-Real"
+    dataset = "OPV2V"
+    #dataset = "V2X-Real"
 
     log_files = [
-        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/Single_Agent_rt-detr.txt",
-        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/PerceptNet-V2X_rt-detr.txt",
-        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/Single_Agent_yolo12.txt",
-        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/PerceptNet-V2X_yolo12.txt"
+        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/Single_Agent_RT-DETR-X.txt",
+        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/PerceptNet-V2X_RT-DETR-X.txt",
+        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/Single_Agent_YOLOV12-X.txt",
+        f"/home/bruno/Workspace/Master/MscDissertation/Plot/logs_{dataset}/PerceptNet-V2X_YOLOV12-X.txt"
     ]
 
     all_train_losses = []

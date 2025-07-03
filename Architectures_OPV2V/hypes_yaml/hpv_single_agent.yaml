@@ -69,11 +69,10 @@ data_augment:
 
 # model params-related
 model:
-  #name: 'RT-DETR' # 'RT-DETR', 'Yolo12' or 'Yolo11'
-  #name: 'Yolo12'
-  name: 'Yolo11'
+  # 'RT-DETR', 'Yolo12', 'Yolo11', 'Yolo12m' or 'Yolo11m'
+  #name: 'Yolo12m'
+  name: 'Yolo11m'
   args:
-    extract_features: False
     num_classes: 1 # Model number of classes
     num_channels: 1 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')

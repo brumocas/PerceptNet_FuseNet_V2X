@@ -1,13 +1,13 @@
 name: fpv_early_fusion
 # V2X-Real Dataset
-#root_dir: "../Datasets/V2X-Real/train"
-#validate_dir: "../Datasets/V2X-Real/val"
-#test_dir: "../Datasets/V2X-Real/test"
+root_dir: "../Datasets/V2X-Real/train"
+validate_dir: "../Datasets/V2X-Real/val"
+test_dir: "../Datasets/V2X-Real/test"
 
 # V2X-Real Dataset Server
-root_dir: "/data/v2x/V2X-Real/train"
-validate_dir: "/data/v2x/V2X-Real/val"
-test_dir: "/data/v2x/V2X-Real/test"
+#root_dir: "/data/v2x/V2X-Real/train"
+#validate_dir: "/data/v2x/V2X-Real/val"
+#test_dir: "/data/v2x/V2X-Real/test"
 
 # Dataset mode
 dataset_mode: 'vc'
@@ -70,10 +70,10 @@ model:
     num_channels: 3 # Input model number of channels
     metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 8 # Batch size
-    num_workers: 16 # Dataloader number of workers
+    batch_size: 1 # Batch size
+    num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_early_fusion_rt-detr_1_v2x-real_sc' # Training summary name
+    summary_name: 'fpv_early_fusion_rt-detr_1_v2x-real' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

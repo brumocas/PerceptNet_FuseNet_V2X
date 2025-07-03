@@ -11,10 +11,6 @@ from data_utils.datasets.fpvsingleagentdataset import FPVSingleAgentDataset
 from data_utils.datasets.fpvearlyfusiondataset import FPVEarlyFusionDataset
 from data_utils.datasets.hpvsingleagentdataset import HPVSingleAgentDataset
 from data_utils.datasets.hpvearlyfusiondataset import HPVEarlyFusionDataset
-from data_utils.datasets.g1dearlyfusiondataset import G1DEarlyFusionDataset
-from data_utils.datasets.g1dsingleagentdataset import G1DSingleAgentDataset
-from data_utils.datasets.rbevearlyfusiondataset import RBEVEarlyFusionDataset
-from data_utils.datasets.rbevsingleagentdataset import RBEVSingleAgentDataset
 from data_utils.datasets.bevsingleagentdataset import BEVSingleAgentDataset
 from data_utils.datasets.bevearlyfusiondataset import BEVEarlyFusionDataset
 from hypes_yaml.yaml_utils import load_yaml
@@ -66,12 +62,6 @@ class ObjectDetectionClass(object):
             self.extract_features = self.parsed_data['model']['args']['extract_features']
         except:
             self.extract_features = False
-
-        # BEV Compressor
-        try:
-            self.reprojection = self.parsed_data['model']['args']['reprojection']
-        except:
-            self.reprojection = False
 
         # Load datasets
         self.train = self.dataset(params=self.parsed_data, train=True)
@@ -128,14 +118,6 @@ class ObjectDetectionClass(object):
             self.dataset = HPVSingleAgentDataset
         elif self.name == "hpv_early_fusion":
             self.dataset = HPVEarlyFusionDataset
-        elif self.name == "g1d_single_agent":
-            self.dataset = G1DSingleAgentDataset
-        elif self.name == "g1d_early_fusion":
-            self.dataset = G1DEarlyFusionDataset
-        elif self.name == "rbev_early_fusion":
-            self.dataset = RBEVEarlyFusionDataset
-        elif self.name == "rbev_single_agent":
-            self.dataset = RBEVSingleAgentDataset
         elif self.name == "bev_single_agent":
             self.dataset = BEVSingleAgentDataset
         elif self.name == "bev_early_fusion":
@@ -146,21 +128,21 @@ class ObjectDetectionClass(object):
     
     def get_model(self):
         """Set model based on model name."""
+
+        # Resolution params
+        width = self.parsed_data['preprocess']['args']['width']
+        try: 
+            height = self.parsed_data['preprocess']['args']['aux_height']
+        except:
+            height = self.parsed_data['preprocess']['args']['height']
+
         if self.model_name == 'RT-DETR':
-            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features, reprojection=self.reprojection, params=self.parsed_data).to(self.device)
+            self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
+        elif self.model_name == 'Yolo12m':
+            self.model = yolo(name='yolo12m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
+        elif self.model_name == 'Yolo11m':
+            self.model = yolo(name='yolo11m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo12':
-            width = self.parsed_data['preprocess']['args']['width']
-            height = self.parsed_data['preprocess']['args']['height']
-            if width != height:
-                print("Yolo12 only works for square inputs")
-                #exit()
-            # NOTE: Using the large version
-            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features, reprojection=self.reprojection, params=self.parsed_data).to(self.device)
+            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo11':
-            width = self.parsed_data['preprocess']['args']['width']
-            height = self.parsed_data['preprocess']['args']['height']
-            if width != height:
-                print("Yolo11 only works for square inputs")
-                #exit()
-            # NOTE: Using the large version
-            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features, reprojection=self.reprojection, params=self.parsed_data).to(self.device)
+            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)

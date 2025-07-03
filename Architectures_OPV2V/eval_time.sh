@@ -4,10 +4,10 @@
 
 # Define an array of Python scripts and their respective flags
 declare -a scripts=(
-  "eval_time.py --config hypes_yaml/fpv_single_agent.yaml --weights runs/fpv/v2_no_attention/fpv_single_agent_rt-detr_1.pth"
-  "eval_time.py --config hypes_yaml/fpv_single_agent1.yaml --weights runs/fpv/v2_no_attention/fpv_single_agent_yolo12_1.pth"
-  "eval_time.py --config hypes_yaml/fpv_early_fusion.yaml --weights runs/fpv/v2_no_attention/fpv_early_fusion_rt-detr_1.pth"
-  "eval_time.py --config hypes_yaml/fpv_early_fusion1.yaml --weights runs/fpv/v2_no_attention/fpv_early_fusion_yolo12_1.pth"
+  "eval_time.py --config hypes_yaml/fpv_early_fusion_yolo.yaml --weights runs/fpv_final/fpv_early_fusion_yolo12_1_sc.pth"
+  "eval_time.py --config hypes_yaml/fpv_early_fusion_rt-detr.yaml --weights runs/fpv_final/fpv_early_fusion_rt-detr_1_sc.pth"
+  "eval_time.py --config hypes_yaml/bev_early_fusion_yolo.yaml --weights runs/bev_final/bev_early_fusion_yolo12_1.pth"
+  "eval_time.py --config hypes_yaml/bev_early_fusion_rt-detr.yaml --weights runs/bev_final/bev_early_fusion_rt-detr_1.pth"
 )
 
 # Directory to store logs

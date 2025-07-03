@@ -7,7 +7,6 @@ from ultralytics.models.utils.loss import RTDETRDetectionLoss
 from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from torch.utils.tensorboard import SummaryWriter
-from models.utils.feature_extractor_block import FeatureExtractor
 from models.fusion_model import FusionModel
 
 
@@ -41,7 +40,6 @@ class rtdetr(nn.Module):
         
         # Load the feature extractor
         if self.extract_features:
-            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device)
             self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
 
 
@@ -79,13 +77,10 @@ class rtdetr(nn.Module):
         - batch: Dictionary to handle denoising during training from create_batch_dict function
         """
 
-        # Extract features (NOTE: Only available in FPV architecture)
+        # Extract features
         if self.extract_features:
-            # NOTE: FPV feature extractor
-            #x = self.feature_extractor(x)
             x = self.fusion_model(x)
     
-
         y = []
         
         # Forward pass through RT-DETR Backbone

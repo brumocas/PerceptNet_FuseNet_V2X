@@ -55,7 +55,9 @@ def plot_error_vs_ap(
     plt.ylim(70, 100)  # Or adjust to your desired AP range
 
     if save_path:
-        plt.savefig(save_path, dpi=500)
+        if not save_path.lower().endswith('.pdf'):
+            save_path = save_path.rsplit('.', 1)[0] + '.pdf'
+        plt.savefig(save_path, dpi=1000, format='pdf')
         print(f"Saved plot to {save_path}")
     else:
         plt.show()
@@ -69,13 +71,13 @@ if __name__ == "__main__":
     # Std error data for OPV2V dataset
     errors = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
     perceptnet_scores = {
-        'PerceptNet-V2X-YOLO12': [89.99, 89.98, 89.93, 88.77, 83.70, 78.54],
-        'PerceptNet-V2X-RT-DETR': [94.92, 93.95, 93.89, 92.78, 87.85, 81.45]
+        'PerceptNet-V2X-YOLOV12-X': [86.03, 86.00, 85.92, 83.70, 79.55, 74.58],
+        'PerceptNet-V2X-RT-DETR-X': [87.55, 87.55, 87.38, 85.18, 81.28, 76.26]
     }
 
     single_agent_scores = {
-        'Single_Agent-YOLO12': 75.02,
-        'Single_Agent-RT-DETR': 79.8
+        'Single_Agent-YOLOV12-X': 72.98,
+        'Single_Agent-RT-DETR-X': 71.99
     }
 
     plot_error_vs_ap(
@@ -90,13 +92,13 @@ if __name__ == "__main__":
 
     #----------------- Pos Default scores for OPV2V dataset -----------------
     perceptnet_scores = {
-        'PerceptNet-V2X-YOLO12': [96.68, 96.67, 95.72, 95.7, 94.29, 90.99],
-        'PerceptNet-V2X-RT-DETR': [97.8, 97.8, 97.79, 97.75, 96.36, 90.87]
+        'PerceptNet-V2X-YOLOV12-X': [92.86, 91.88, 91.88, 91.86, 90.38, 86.03],
+        'PerceptNet-V2X-RT-DETR-X': [95.63, 94.71, 94.68, 94.54, 92.26, 89.26]
     }
 
     single_agent_scores = {
-        'Single_Agent-YOLO12': 85.9,
-        'Single_Agent-RT-DETR': 86.75
+        'Single_Agent-YOLOV12-X': 80.96,
+        'Single_Agent-RT-DETR-X': 85.96
     }
 
     plot_error_vs_ap(
@@ -110,17 +112,17 @@ if __name__ == "__main__":
     ) 
 
     
-    #----------------- Heading scores for OPV2V dataset -----------------
+    #----------------- Heading scores for Culver dataset -----------------
     # Std error data for OPV2V dataset
     errors = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
     perceptnet_scores = {
-        'PerceptNet-V2X-YOLO12': [89.99, 89.98, 89.86, 86.56, 82.95, 79.39],
-        'PerceptNet-V2X-RT-DETR': [94.92, 93.96, 93.86, 90.66, 87.27, 83.78]
+        'PerceptNet-V2X-YOLOV12-X': [86.03, 86.01, 84.81, 82.29, 78.59, 73.97],
+        'PerceptNet-V2X-RT-DETR-X': [87.55, 87.48, 86.33, 84.08, 80.86, 78.41]
     }
 
     single_agent_scores = {
-        'Single_Agent-YOLO12': 75.02,
-        'Single_Agent-RT-DETR': 79.8
+        'Single_Agent-YOLOV12-X': 72.98,
+        'Single_Agent-RT-DETR-X': 71.99
     }
 
     plot_error_vs_ap(
@@ -135,13 +137,13 @@ if __name__ == "__main__":
 
     #----------------- Heading scores for OPV2V dataset -----------------
     perceptnet_scores = {
-        'PerceptNet-V2X-YOLO12': [96.68, 96.67, 95.72, 94.68, 92.61, 90.42],
-        'PerceptNet-V2X-RT-DETR': [97.8, 97.79, 97.77, 96.70, 94.63, 92.43]
+        'PerceptNet-V2X-YOLOV12-X': [92.86, 91.88, 91.86, 90.77, 88.62, 86.33],
+        'PerceptNet-V2X-RT-DETR-X': [95.63, 95.59, 94.61, 93.50, 92.35, 90.21]
     }
 
     single_agent_scores = {
-        'Single_Agent-YOLO12': 85.9,
-        'Single_Agent-RT-DETR': 86.75
+        'Single_Agent-YOLOV12-X': 80.96,
+        'Single_Agent-RT-DETR-X': 85.96
     }
 
     plot_error_vs_ap(

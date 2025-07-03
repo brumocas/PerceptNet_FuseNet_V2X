@@ -12,8 +12,6 @@ from torchmetrics.detection import MeanAveragePrecision
 from tqdm import tqdm
 from types import SimpleNamespace
 from torch.utils.tensorboard import SummaryWriter
-from models.utils.feature_extractor_block import FeatureExtractor
-from models.utils.bev_encoder_decoder import BEVEncoderDecoder
 from models.fusion_model import FusionModel
 
 
@@ -21,7 +19,7 @@ class yolo(nn.Module):
     """
     YoloV12 model class for model training and model loading
     """
-    def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, reprojection=False, params=None):
+    def __init__(self, name, nic=3, nc=80, max_det=300, width=640, height=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, params=None):
         """
         Init class
         """
@@ -32,13 +30,13 @@ class yolo(nn.Module):
         self.max_det = max_det # Number of max detections
         self.reg_max = 16 # For each bounding box regression the model will predict a probability distribution over N possible values for each coordinate, default: 16
         self.no = self.nc + self.reg_max * 4 # Number of outputs
-        self.input_resolution = input_resolution # Input resolution
+        self.width = width # Image witdh
+        self.height = height # Image height
         self.predict = predict # Whether in predict mode or not
         self.conf_thres = conf_thres # Confidence threshold
         self.iou_thres = iou_thres # IOU threshold
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # Device for training
         self.extract_features = extract_features # Whether to extract features or not (NOTE: Only available in FPV architecture)
-        self.reprojection = reprojection # Whether to reprojected features to BEV or not
         self.reprojection_loss_criteria = F.l1_loss # Reprojection loss
         self.reprojection_loss_criteria_hyperparam = 50 # Reprojection loss hyperparameter
         self.params = params
@@ -54,12 +52,7 @@ class yolo(nn.Module):
         
         # Load the feature extractor (NOTE: Only available in FPV architecture)
         if self.extract_features:
-            #self.feature_extractor = FeatureExtractor(in_channels=4).to(self.device) 
             self.fusion_model = FusionModel(preprocess_params=self.params['preprocess']).to(self.device)
-
-        # Load the BEV compressor model
-        if self.reprojection:
-            self.bev_reprojection = BEVEncoderDecoder(in_ch=4).to(self.device)
 
         # Adapt model to the number of input channels
         self.original_model.model.model[0].conv = nn.Conv2d(in_channels=self.nic,
@@ -89,7 +82,7 @@ class yolo(nn.Module):
         # init weights, biases
         for a, b, s in zip(self.original_model.model.model[-1].cv2, self.original_model.model.model[-1].cv3, self.original_model.model.model[-1].stride):
             a[-1].bias.data[:] = 1.0 # default 1.0
-            b[-1].bias.data[: self.original_model.model.model[-1].nc] = math.log(5 / self.original_model.model.model[-1].nc / (self.input_resolution / s) ** 2) # default math.log(5 / self.original_model.model.model[-1].nc / (640 / s) ** 2)
+            b[-1].bias.data[: self.original_model.model.model[-1].nc] = math.log(5 / self.original_model.model.model[-1].nc / (self.width / s) ** 2) # default math.log(5 / self.original_model.model.model[-1].nc / (640 / s) ** 2)
         initialize_weights(self.original_model.model.model[-1])
 
         # Pass model to device
@@ -109,28 +102,10 @@ class yolo(nn.Module):
         - x: Input model data tensor
         - batch: Dictionary to handle denoising during training from create_batch_dict function
         """
-        reprojection_loss = 0
-        # Extract features (NOTE: Only available in FPV architecture)
+
+        # Extract Features
         if self.extract_features:
-            # NOTE: FPV feature extractor
-            #x = self.feature_extractor(x)
             x = self.fusion_model(x)
-            
-        # Compress features (NOTE: Only available in GBEV architecture)
-        elif self.reprojection:
-            # Split views
-            x_bev = x[:, :2, :, :]  # BEV inputs [max, std]
-            x_views = x[:, 2:6, :, :]  # Front, Back, Left, Right views
-
-            # BEV reprojection block
-            x_bev_reprojected = self.bev_reprojection(x_views)  # Output: (B, 1, H, W)
-
-            # Compute loss against BEV max projection
-            reprojection_loss = self.reprojection_loss_criteria(x_bev[:, 0:1, :, :], x_bev_reprojected)
-            reprojection_loss = self.reprojection_loss_criteria_hyperparam*reprojection_loss
-
-            # Concatenate for further stages
-            x = torch.cat([x_bev, x_bev_reprojected], dim=1)  # Shape: (B, 3, H, W)
 
         y = []
         
@@ -185,10 +160,10 @@ class yolo(nn.Module):
             h = y2 - y1
             
             # Normalize by image dimensions
-            cx = cx / self.input_resolution
-            cy = cy / self.input_resolution
-            w = w / self.input_resolution
-            h = h / self.input_resolution
+            cx = cx / self.width
+            cy = cy / self.height
+            w = w / self.width
+            h = h / self.height
             
             # Stack back together
             normalized_bboxes = torch.stack([cx, cy, w, h], dim=-1)
@@ -198,7 +173,7 @@ class yolo(nn.Module):
                 preds = x
             else:
                 preds = x[1]
-            return preds, reprojection_loss
+            return preds
 
 
     def set_trainable(self):
@@ -321,11 +296,11 @@ class yolo(nn.Module):
 
                     # Forward pass with mixed precision 
                     with torch.amp.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=mixed_precision):
-                        preds, reprojection_loss = self.forward(images)
+                        preds = self.forward(images)
 
                         # Compute loss
                         loss = self.loss_criteria(preds, target_dict)
-                        loss = loss[0] + reprojection_loss  # Sum individual loss components
+                        loss = loss[0] # Sum individual loss components
 
                     # Backward pass with gradient scaling
                     scaler.scale(loss).backward()
@@ -335,24 +310,18 @@ class yolo(nn.Module):
 
                     # Accumulate total loss
                     total_train_loss += loss.item()
-                    # Reprojection loss
-                    total_train_reprojection_loss += reprojection_loss
 
                     # Update tqdm progress bar with loss
                     train_loader.set_postfix(loss=loss.item())
 
                 # Compute average training loss
                 avg_train_loss = total_train_loss / train_dataloader.__len__()
-                avg_train_reprojection_loss = total_train_reprojection_loss / train_dataloader.__len__()
 
                 # Run validation step
                 avg_valid_metric = self.validate(validation_dataloader, validation_metric)  # Calls validation function
         
                 # Print losses for the epoch
-                if self.reprojection:
-                    print(f"Train Loss: {avg_train_loss:.4f} | Train Reproj Loss: {avg_train_reprojection_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
-                else:
-                    print(f"Train Loss: {avg_train_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
+                print(f"Train Loss: {avg_train_loss:.4f} | Val Metric: {avg_valid_metric:.4f}")
 
                 # Adjust learning rate based on validation loss
                 if scheduler_ROP:
@@ -441,11 +410,11 @@ class yolo(nn.Module):
                         target_dict[key] = value.to(self.device)
                 
                 # Forward pass
-                preds, reprojection_loss = self.forward(images)
+                preds = self.forward(images)
 
                 # Compute loss
                 loss = self.loss_criteria(preds, target_dict)
-                loss = loss[0] + reprojection_loss  # Sum individual loss components
+                loss = loss[0] # Sum individual loss components
 
                 total_val_loss += loss.item()
 

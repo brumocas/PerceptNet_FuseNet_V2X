@@ -234,7 +234,11 @@ class RVPostprocessor(BasePostprocessor):
         Converts bounding box format from (x_min, y_min, x_max, y_max) to (xc, yc, w, h).
         
         Updates:
-        - self.labels: List of normalized 2D bounding boxes.
+        - self.labels: List of normalized 2D            
+            x_min = xc
+            x_max = w
+            y_min = yc
+            y_max = h bounding boxes.
         """
         new_labels = []
 
