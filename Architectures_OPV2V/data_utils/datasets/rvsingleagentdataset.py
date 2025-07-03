@@ -243,19 +243,20 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         rv_labels = ego_data['label_dict']
 
         # Generate visual representations
-        range_img, intensity_img = self.view_map(rv_input=rv_input, colormap='VIRIDIS', resolution=511)
+        #range_img, intensity_img = self.view_map(rv_input=rv_input, colormap='VIRIDIS', resolution=511)
+        range_img = self.view_map(rv_input=rv_input, colormap='VIRIDIS', resolution=511)
 
         # Define output filenames
         name = f"scene_{idx}"
 
         # Ensure the subdirectories exist
         os.makedirs(os.path.join(outf, "range"), exist_ok=True)
-        os.makedirs(os.path.join(outf, "intensity"), exist_ok=True)
+        #os.makedirs(os.path.join(outf, "intensity"), exist_ok=True)
         os.makedirs(os.path.join(outf, "labels"), exist_ok=True)
 
         # Save range and intensity images
         cv2.imwrite(os.path.join(outf, f"range/{name}.png"), range_img)
-        cv2.imwrite(os.path.join(outf, f"intensity/{name}.png"), intensity_img)
+        #cv2.imwrite(os.path.join(outf, f"intensity/{name}.png"), intensity_img)
 
         # Visualize and save labels
         range_labels = self.view_labels(rv_input[0])
@@ -280,19 +281,20 @@ class RvSingleAgentDataset(basedataset.BaseDataset):
         # Normalize range values to [0, resolution] for grayscale or colormap mapping
         range_image = cv2.normalize(rv_input[0], None, 0, resolution, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
         # Normalize range values to [0, resolution] for grayscale or colormap mapping
-        intensity_image = cv2.normalize(rv_input[1], None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+        #intensity_image = cv2.normalize(rv_input[1], None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
 
         if colormap is None:
             # Create a grayscale image
             range_image = range_image
-            intensity_image = intensity_image
+            #intensity_image = intensity_image
         elif colormap=="VIRIDIS":
             # Apply the colormap
             range_image = cv2.applyColorMap(range_image, cv2.COLORMAP_VIRIDIS)
             # Apply the colormap
-            intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
+            #intensity_image = cv2.applyColorMap(intensity_image, cv2.COLORMAP_VIRIDIS)
 
-        return range_image, intensity_image
+        #return range_image, intensity_image
+        return range_image
     
 
     def view_labels(self, base_image=None):

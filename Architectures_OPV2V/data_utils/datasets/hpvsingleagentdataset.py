@@ -73,11 +73,14 @@ class HPVSingleAgentDataset(basedataset.BaseDataset):
                 object_stack.append(selected_cav_processed['object_bbx_center'])
                 object_id_stack += selected_cav_processed['object_ids']
 
-        # exclude all repetitive objects
+         # exclude all repetitive objects
         unique_indices = \
             [object_id_stack.index(x) for x in set(object_id_stack)]
         object_stack = np.vstack(object_stack)
         object_stack = object_stack[unique_indices]
+
+        # Store the unique object IDs
+        unique_object_ids = [object_id_stack[i] for i in unique_indices]
 
         # make sure bounding boxes across all frames have the same number
         object_bbx_center = \
@@ -125,12 +128,14 @@ class HPVSingleAgentDataset(basedataset.BaseDataset):
                                                         self.params['preprocess']['cav_lidar_range'],
                                                         self.params['postprocess']['order'],
                                                         return_mask=True)
-        
-        # Update mask and bounding boxes
+                                                    
         mask[object_bbx_center_valid.shape[0]:] = 0
-        object_bbx_center[:object_bbx_center_valid.shape[0]] = object_bbx_center_valid
+        object_bbx_center[:object_bbx_center_valid.shape[0]] = \
+            object_bbx_center_valid
         object_bbx_center[object_bbx_center_valid.shape[0]:] = 0
-        unique_indices = list(np.array(unique_indices)[range_mask])
+
+        # Get the final object IDs based on the range mask
+        final_object_ids = [unique_object_ids[i] for i in range(len(range_mask)) if range_mask[i]]
 
         # Project 3D LiDAR data to 2D BEV image
         self.pre_processor.process_pcd_projection(projected_lidar_stack_aug)
@@ -138,14 +143,13 @@ class HPVSingleAgentDataset(basedataset.BaseDataset):
         # Project 3D Objects to 2D BEV image
         if (len(object_bbx_center_valid) !=0):
             self.post_processor.project_labels_to_bev(object_bbx_center_valid, 
-                                                        np.array(object_id_stack)[range_mask], 
-                                                        ego_id)
+                                                    final_object_ids)
         else:
             labels = []
             labels.append((0, 0.0, 0.0, 0.0, 0.0))
             # Add a label with zeros
             self.post_processor.labels = labels
-            
+
 
         # Return Scene hpv data
         processed_data_dict['ego'].update(

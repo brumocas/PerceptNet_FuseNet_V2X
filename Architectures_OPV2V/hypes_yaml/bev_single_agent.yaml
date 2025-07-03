@@ -2,8 +2,8 @@ name: bev_single_agent
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-#test_dir: "../Datasets/OPV2V/test"
-test_dir: "../Datasets/OPV2V/test_culver_city"
+test_dir: "../Datasets/OPV2V/test"
+#test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # OPV2V Dataset Server
 #root_dir: "/data/v2x/OPV2V/train"
@@ -83,5 +83,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'bev_single_agent_rt-detr_1_local' # Training summary name
+    summary_name: 'bev_single_agent_rt-detr_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
