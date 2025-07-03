@@ -131,21 +131,18 @@ class ObjectDetectionClass(object):
 
         # Resolution params
         width = self.parsed_data['preprocess']['args']['width']
-        height = self.parsed_data['preprocess']['args']['height']
+        try: 
+            height = self.parsed_data['preprocess']['args']['aux_height']
+        except:
+            height = self.parsed_data['preprocess']['args']['height']
 
         if self.model_name == 'RT-DETR':
             self.model = rtdetr('rtdetr-x.pt', nc=self.num_classes, input_channels=self.num_channels, conf_thres=self.threshold, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo12m':
-            self.model = yolo(name='yolo12m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
+            self.model = yolo(name='yolo12m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo11m':
-            self.model = yolo(name='yolo11m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
+            self.model = yolo(name='yolo11m.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo12':
-            if width != height:
-                print("Yolo12 only works for square inputs")
-                exit()
-            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
+            self.model = yolo(name='yolo12x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
         elif self.model_name == 'Yolo11':
-            if width != height:
-                print("Yolo11 only works for square inputs")
-                exit()
-            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, input_resolution=width, extract_features=self.extract_features, params=self.parsed_data).to(self.device)
+            self.model = yolo(name='yolo11x.pt', nic=self.num_channels, nc=self.num_classes, conf_thres=self.threshold, width=width, height=height, extract_features=self.extract_features, params=self.parsed_data).to(self.device)

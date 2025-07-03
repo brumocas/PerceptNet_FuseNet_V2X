@@ -44,9 +44,9 @@ preprocess:
     fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
     fov_down: &fov_down -24.9 # LiDAR Lower field of view limit in degrees
     #azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
-    width: &width 480  # Width of the range image
-    height: &height  64 # Height of the range image (number of LiDAR channels)
-    aux_height: &aux_height  64 # Height of the final range image
+    width: &width 640  # Width of the range image
+    height: &height  128 # Height of the range image (number of LiDAR channels)
+    aux_height: &aux_height  128 # Height of the final range image
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 
@@ -92,7 +92,7 @@ model:
     num_channels: 1 # Input model number of channels
     metric: 'loss' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
-    batch_size: 1 # Batch size
+    batch_size: 8 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 15 # Training number of epochs

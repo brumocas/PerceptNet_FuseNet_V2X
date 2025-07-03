@@ -35,15 +35,15 @@ yaml_parser: "load_rv_params"
 preprocess:
   # options: RVPreprocessor
   core_method: 'RVPreprocessor'
-  interpolate: False # True or False
+  interpolate: True # True or False
   shift:  &shift 1.571 # RV image shift in radians
   args:
     fov_up: &fov_up 2 # LiDAR Upper field of view limit in degrees
     fov_down: &fov_down -24.9 # LiDAR Lower field of view limit in degrees
     #azimuth_resolution: &azimuth_resolution 0.36 # LiDAR Azimuth angle resolution in degrees
-    width: &width 480  # Width of the range image
-    height: &height  64 # Height of the range image (number of LiDAR channels)
-    aux_height: &aux_height  64 # Height of the final range image
+    width: &width 640  # Width of the range image
+    height: &height  128 # Height of the range image (number of LiDAR channels)
+    aux_height: &aux_height  128 # Height of the final range image
   order: &order 'hwl' # hwl or lwh
   cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
 
@@ -82,17 +82,18 @@ data_augment:
 # model params-related
 model:
   # 'RT-DETR', 'Yolo12', 'Yolo11', 'Yolo12m' or 'Yolo11m'
+  #name : 'RT-DETR'
   name: 'Yolo12m'
   #name: 'Yolo11m'
   args:
     num_classes: 1 # Model number of classes
     num_channels: 1 # Input model number of channels
-    metric: 'loss' # Eval metric used for training ('map' or 'loss')
+    metric: 'map' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
     batch_size: 8 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 15 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'rv_single_agent_yolo12_1' # Training summary name
+    summary_name: 'rv_single_agent_yolo12m_1_local' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

@@ -19,7 +19,7 @@ class yolo(nn.Module):
     """
     YoloV12 model class for model training and model loading
     """
-    def __init__(self, name, nic=3, nc=80, max_det=300, input_resolution=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, params=None):
+    def __init__(self, name, nic=3, nc=80, max_det=300, width=640, height=640, conf_thres=0.25, iou_thres=0.45, predict=False, extract_features=False, params=None):
         """
         Init class
         """
@@ -30,7 +30,8 @@ class yolo(nn.Module):
         self.max_det = max_det # Number of max detections
         self.reg_max = 16 # For each bounding box regression the model will predict a probability distribution over N possible values for each coordinate, default: 16
         self.no = self.nc + self.reg_max * 4 # Number of outputs
-        self.input_resolution = input_resolution # Input resolution
+        self.width = width # Image witdh
+        self.height = height # Image height
         self.predict = predict # Whether in predict mode or not
         self.conf_thres = conf_thres # Confidence threshold
         self.iou_thres = iou_thres # IOU threshold
@@ -81,7 +82,7 @@ class yolo(nn.Module):
         # init weights, biases
         for a, b, s in zip(self.original_model.model.model[-1].cv2, self.original_model.model.model[-1].cv3, self.original_model.model.model[-1].stride):
             a[-1].bias.data[:] = 1.0 # default 1.0
-            b[-1].bias.data[: self.original_model.model.model[-1].nc] = math.log(5 / self.original_model.model.model[-1].nc / (self.input_resolution / s) ** 2) # default math.log(5 / self.original_model.model.model[-1].nc / (640 / s) ** 2)
+            b[-1].bias.data[: self.original_model.model.model[-1].nc] = math.log(5 / self.original_model.model.model[-1].nc / (self.width / s) ** 2) # default math.log(5 / self.original_model.model.model[-1].nc / (640 / s) ** 2)
         initialize_weights(self.original_model.model.model[-1])
 
         # Pass model to device
@@ -159,10 +160,10 @@ class yolo(nn.Module):
             h = y2 - y1
             
             # Normalize by image dimensions
-            cx = cx / self.input_resolution
-            cy = cy / self.input_resolution
-            w = w / self.input_resolution
-            h = h / self.input_resolution
+            cx = cx / self.width
+            cy = cy / self.height
+            w = w / self.width
+            h = h / self.height
             
             # Stack back together
             normalized_bboxes = torch.stack([cx, cy, w, h], dim=-1)
