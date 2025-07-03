@@ -95,7 +95,7 @@ model:
     batch_size: 1 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
-    epochs: 30 # Training number of epochs
+    epochs: 15 # Training number of epochs
     threshold: 0.25 # Confidence threshold
     summary_name: 'rv_early_fusion_yolo12m_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

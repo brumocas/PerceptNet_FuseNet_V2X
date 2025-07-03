@@ -92,7 +92,7 @@ model:
     batch_size: 8 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
-    epochs: 30 # Training number of epochs
+    epochs: 15 # Training number of epochs
     threshold: 0.25 # Confidence threshold
     summary_name: 'rv_single_agent_yolo12_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
