@@ -219,15 +219,6 @@ class RVEarlyFusionDataset(basedataset.BaseDataset):
     
 
     def collate_batch(self, batch):
-        """
-        Custom collate function for batching Range-View (RV) data and labels.
-
-        Parameters:
-        - batch: List of dataset samples.
-
-        Returns:
-        - output_dict: Dictionary with batched data.
-        """
         output_dict = {'ego': {}}
         
         rv_list = []
@@ -241,27 +232,32 @@ class RVEarlyFusionDataset(basedataset.BaseDataset):
         # Convert rv_list into a tensor
         rv_batch = torch.from_numpy(np.array(rv_list)) if isinstance(rv_list[0], np.ndarray) else torch.stack(rv_list)
 
-        # Ensure label_list elements are converted to tensors correctly
-        if isinstance(label_list[0], list) or isinstance(label_list[0], np.ndarray):  
-            # Convert all labels into tensors
-            label_list = [torch.tensor(np.array(lbl), dtype=torch.float32) for lbl in label_list]
+        # Convert labels to consistent tensors
+        processed_labels = []
+        for lbl in label_list:
+            lbl_arr = np.array(lbl)
+            if lbl_arr.size == 0:
+                lbl_tensor = torch.zeros((0, 5), dtype=torch.float32)  # Replace 5 with your label dim
+            else:
+                lbl_tensor = torch.tensor(lbl_arr, dtype=torch.float32)
+                if lbl_tensor.ndim == 1:
+                    lbl_tensor = lbl_tensor.unsqueeze(0)
+            processed_labels.append(lbl_tensor)
 
-        # Stack labels only if they have the same shape, else pad them
+        # Pad labels if necessary
         try:
-            label_batch = torch.stack(label_list)
+            label_batch = torch.stack(processed_labels)
         except RuntimeError:
-            # Labels have varying sizes; pad to the max size in the batch
-            max_shape = list(max([lbl.shape for lbl in label_list], key=lambda x: np.prod(x)))
-            label_batch = torch.zeros((len(label_list), *max_shape))  # Create zero-padded tensor
-            for i, lbl in enumerate(label_list):
+            max_shape = list(max([lbl.shape for lbl in processed_labels], key=lambda x: np.prod(x)))
+            label_batch = torch.zeros((len(processed_labels), *max_shape), dtype=processed_labels[0].dtype)
+            for i, lbl in enumerate(processed_labels):
                 slices = tuple(slice(0, s) for s in lbl.shape)
-                label_batch[i][slices] = lbl  # Copy data into the padded tensor
+                label_batch[i][slices] = lbl
 
-        # Store batched data in output dictionary
+        # Final output
         output_dict['ego'].update({'rv_dict': rv_batch, 'label_dict': label_batch})
-
         return output_dict
-
+    
 
     def visualize(self, idx, outf):
         """
