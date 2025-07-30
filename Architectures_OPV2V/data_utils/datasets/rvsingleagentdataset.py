@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for single agent
+Dataset class for Range View (RV) Single Agent
 """
 
 import random

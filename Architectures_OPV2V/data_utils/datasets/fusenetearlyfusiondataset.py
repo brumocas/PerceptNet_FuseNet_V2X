@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Height-Perspective-View (HPV) Early Fusion
+Dataset class for FuseNet-V2X Early Fusion
 """
 
 import random
@@ -17,7 +17,7 @@ from collections import OrderedDict
 from utils import box_utils
 from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
-from data_utils.pre_processor.hpv_preprocessor import HPVPreprocessor
+from data_utils.pre_processor.fusenet_preprocessor import FuseNetPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
@@ -26,13 +26,13 @@ from hypes_yaml.yaml_utils import *
 from data_utils.augmentor.data_augmentor import DataAugmentor
 
 
-class HPVEarlyFusionDataset(basedataset.BaseDataset):
+class FuseNetEarlyFusionDataset(basedataset.BaseDataset):
     """
-    Dataset for Early Fusion perception under Height-Perspective-View (HPV) projections ('height_max')
+    Dataset for Early Fusion perception under BEV projections
     """
     def __init__(self, params, train=True):
-        super(HPVEarlyFusionDataset, self).__init__(params, train)
-        self.pre_processor = HPVPreprocessor(preprocess_params=params['preprocess'], train=train)
+        super(FuseNetEarlyFusionDataset, self).__init__(params, train)
+        self.pre_processor = FuseNetPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         self.eval_single_agent = False  # Param to test Single Agent using all GTS
 

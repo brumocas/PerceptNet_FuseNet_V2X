@@ -2,7 +2,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from models.utils.reprojection_block import ReProjection
-import segmentation_models_pytorch as smp
 from models.utils.sparse_extractor_block import SparseFeatureExtractor
 
 class FusionModel(nn.Module):

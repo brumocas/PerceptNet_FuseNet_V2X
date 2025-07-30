@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for early fusion
+Dataset class for Range View (RV) Early Fusion
 """
 
 import random

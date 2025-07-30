@@ -1,25 +1,15 @@
-name: fpv_single_agent
+name: perceptnet_single_agent
+
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
-#test_dir: "../Datasets/OPV2V/test_culver_city"
-
-# OPV2V Dataset Server
-#root_dir: "/data/v2x/OPV2V/train"
-#validate_dir: "/data/v2x/OPV2V/validate"
-#test_dir: "/data/v2x/OPV2V/test"
-#test_dir: "/data/v2x/OPV2V/test_culver_city"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # V2X-R Dataset
 #root_dir: "../Datasets/V2X-R/train"
 #validate_dir: "../Datasets/V2X-R/validate"
 #test_dir: "../Datasets/V2X-R/test"
-
-# V2X-R Dataset Server
-#root_dir: "/data/v2x/V2X-R/train"
-#validate_dir: "/data/v2x/V2X-R/validate"
-#test_dir: "/data/v2x/V2X-R/test"
 
 
 # OPV2V dataset: 'lidar'
@@ -32,9 +22,9 @@ yaml_parser: "load_tpv_params" # Same as tpv_load_params
 
 # preprocess-related
 preprocess:
-  # options: FPVPreprocessor
+  # options: PerceptNetPreprocessor
   voxelize: True
-  core_method: 'FPVPreprocessor'
+  core_method: 'PerceptNetPreprocessor'
   args:
     width: &width 640 # Width of the inputs
     height: &height 640 # Height of the inputs 
@@ -85,5 +75,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_single_agent_rt-detr_1' # Training summary name
+    summary_name: 'perceptnet_single_agent_rt-detr_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

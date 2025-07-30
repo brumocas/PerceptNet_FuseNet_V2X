@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar data to Height-Perspective-View (FPV) representation
+Convert 3D lidar data to BEV representation
 """
 
 import numpy as np
@@ -15,9 +15,9 @@ from data_utils.pre_processor.base_preprocessor import \
     BasePreprocessor
 
 
-class HPVPreprocessor(BasePreprocessor):
+class FuseNetPreprocessor(BasePreprocessor):
     def __init__(self, preprocess_params, train):
-        super(HPVPreprocessor, self).__init__(preprocess_params, train)
+        super(FuseNetPreprocessor, self).__init__(preprocess_params, train)
         self.width = self.params['args']['width']
         self.height = self.params['args']['height']
         self.image_size = (self.height, self.width)
@@ -28,14 +28,14 @@ class HPVPreprocessor(BasePreprocessor):
 
     def process_pcd_projection(self, pcd_points):
         """
-        Creates a Full-Perspective-View (FPV) projection given the PCD
+        Creates a BEV projection given the PCD
         
         Parameters:
         - pcd_points: (N, 4) array of LiDAR points (x, y, z, intensity)
         
         Updates:
-        - self.input: (N, 6) array of FPV projections maps (height_mean_map, height_std_map, front_positive_map, front_negative_map, side_positive_map, side_negative_map)
-        - self.input_mask: (N, 6) array of FPV projections masks (height_mean_map, height_std_map, front_positive_map, front_negative_map, side_positive_map, side_negative_map)
+        - self.input: (N, 1) array of BEV projections maps (height_mean_map)
+        - self.input_mask: (N, 1) array of BEV projections masks (height_mean_map)
         """
 
         # Reset variables
@@ -139,9 +139,9 @@ class HPVPreprocessor(BasePreprocessor):
         self.height_max_map = height_max_map
 
 
-    def view_map(self, map='bev', outf='outf/', name=None):
+    def view_map(self, map='height_max', outf='outf/', name=None):
         """
-        Save HPV map perspectives
+        Save BEV map perspectives
         
         Parameters:
         - map: (str) Desired map to visualize ('height_max').
@@ -165,9 +165,9 @@ class HPVPreprocessor(BasePreprocessor):
             cv2.imwrite(filename, height_max_gradient_map)   
 
 
-    def view_mask(self, map='bev', outf='outf/'):   
+    def view_mask(self, map='height_max', outf='outf/'):   
         """
-        Save HPV masks perspectives
+        Save BEV masks perspectives
 
         - 0 values → White
         - 1 values → Blue
@@ -196,7 +196,7 @@ class HPVPreprocessor(BasePreprocessor):
 
     def normalize(self):
         """
-        Normalize HPV inputs using min-max scaling and update self.input
+        Normalize BEV inputs using min-max scaling and update self.input
         
         Updates:
         self.input: (N, 3) Normalized input data from 0 to 1

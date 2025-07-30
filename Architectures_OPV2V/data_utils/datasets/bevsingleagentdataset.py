@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Birds-Eye-View (BEV) single agent
+Dataset class for Birds-Eye-View (BEV) Single Agent
 """
 
 import random

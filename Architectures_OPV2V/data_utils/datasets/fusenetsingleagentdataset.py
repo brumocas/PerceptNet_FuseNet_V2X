@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Height-Perspective-View (HPV) single agent
+Dataset class for FuseNet-V2X Single Agent
 """
 
 import random
@@ -17,23 +17,22 @@ from collections import OrderedDict
 from utils import box_utils
 from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
-from data_utils.pre_processor.hpv_preprocessor import HPVPreprocessor
+from data_utils.pre_processor.fusenet_preprocessor import FuseNetPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
 from utils.transformation_utils import x1_to_x2
 from hypes_yaml.yaml_utils import *
-from data_utils.augmentor.data_augmentor import DataAugmentor
 
 
-class HPVSingleAgentDataset(basedataset.BaseDataset):
+class FuseNetSingleAgentDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent perception under HPV projections ('height_max')
+    Dataset for Single Agent perception under BEV projections
     Note: Only the Ego vehicle is used for the detections
     """
     def __init__(self, params, train=True):
-        super(HPVSingleAgentDataset, self).__init__(params, train)
-        self.pre_processor = HPVPreprocessor(preprocess_params=params['preprocess'], train=train)
+        super(FuseNetSingleAgentDataset, self).__init__(params, train)
+        self.pre_processor = FuseNetPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
 
     def __getitem__(self, idx):

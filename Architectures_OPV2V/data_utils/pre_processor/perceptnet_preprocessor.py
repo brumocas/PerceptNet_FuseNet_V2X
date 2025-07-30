@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar data to Full-Perspective-View (FPV) representation (Cartesian + Cylindrical)
+Convert 3D lidar data to Full Perspective View (FPV) representation
 """
 
 import numpy as np
@@ -18,9 +18,9 @@ from collections import deque
 
 
 
-class FPVPreprocessor(BasePreprocessor):
+class PerceptNetPreprocessor(BasePreprocessor):
     def __init__(self, preprocess_params, train):
-        super(FPVPreprocessor, self).__init__(preprocess_params, train)
+        super(PerceptNetPreprocessor, self).__init__(preprocess_params, train)
         self.width = self.params['args']['width']
         self.height = self.params['args']['height']
         self.image_size = (self.height, self.width)

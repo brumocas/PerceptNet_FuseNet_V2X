@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Full-Perspective-View (FPV) Early Fusion
+Dataset class for PerceptNet-V2X Early Fusion
 """
 
 import random
@@ -17,7 +17,7 @@ from collections import OrderedDict
 from utils import box_utils
 from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
 from data_utils.datasets import basedataset
-from data_utils.pre_processor.fpv_preprocessor import FPVPreprocessor
+from data_utils.pre_processor.perceptnet_preprocessor import PerceptNetPreprocessor
 from utils.pcd_utils import \
     mask_points_by_range, mask_ego_points, shuffle_points, \
     downsample_lidar_minimum
@@ -26,13 +26,13 @@ from hypes_yaml.yaml_utils import *
 from data_utils.augmentor.data_augmentor import DataAugmentor
 
 
-class FPVEarlyFusionDataset(basedataset.BaseDataset):
+class PerceptNetEarlyFusionDataset(basedataset.BaseDataset):
     """
     Dataset for Early Fusion perception under Full-Perspective-View (FPV) projections ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive')
     """
     def __init__(self, params, train=True):
-        super(FPVEarlyFusionDataset, self).__init__(params, train)
-        self.pre_processor = FPVPreprocessor(preprocess_params=params['preprocess'], train=train)
+        super(PerceptNetEarlyFusionDataset, self).__init__(params, train)
+        self.pre_processor = PerceptNetPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         self.eval_single_agent = False  # Param to test Single Agent using all GTS
 
