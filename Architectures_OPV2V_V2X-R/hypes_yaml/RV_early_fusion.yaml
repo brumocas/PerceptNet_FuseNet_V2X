@@ -1,30 +1,22 @@
-name: rv_single_agent
+name: rv_early_fusion
 # OPV2V Dataset
 root_dir: "../Datasets/OPV2V/train"
 validate_dir: "../Datasets/OPV2V/validate"
-test_dir: "../Datasets/OPV2V/test"
-#test_dir: "../Datasets/OPV2V/test_culver_city"
-
-# OPV2V Dataset Server
-#root_dir: "/data/v2x/OPV2V/train"
-#validate_dir: "/data/v2x/OPV2V/validate"
-#test_dir: "/data/v2x/OPV2V/test"
-#test_dir: "/data/v2x/OPV2V/test_culver_city"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
 
 # V2X-R Dataset
 #root_dir: "../Datasets/V2X-R/train"
 #validate_dir: "../Datasets/V2X-R/validate"
 #test_dir: "../Datasets/V2X-R/test"
 
-# V2X-R Dataset Server
-#root_dir: "data/v2x/V2X-R/train"
-#validate_dir: "data/v2x/V2X-R/validate"
-#test_dir: "data/v2x/V2X-R/test"
-
 
 # OPV2V dataset: 'lidar'
 # V2X-R dataset: 'lidar', 'radar', 'lidar_fog', 'lidar_snow'
 modality: 'lidar'
+
+# Only consider CAVs within a certain distance to Ego
+max_distance_to_ego: 70 # Default is 70m in OPV2V
 
 
 # yaml parser to use
@@ -82,18 +74,17 @@ data_augment:
 # model params-related
 model:
   # 'RT-DETR', 'Yolo12', 'Yolo11', 'Yolo12m' or 'Yolo11m'
-  #name : 'RT-DETR'
   name: 'Yolo12m'
   #name: 'Yolo11m'
   args:
     num_classes: 1 # Model number of classes
     num_channels: 1 # Input model number of channels
-    metric: 'map' # Eval metric used for training ('map' or 'loss')
+    metric: 'loss' # Eval metric used for training ('map' or 'loss')
     seed: 1 # Random seed
     batch_size: 1 # Batch size
     num_workers: 8 # Dataloader number of workers
     lr: 1e-3 # Learning rate
     epochs: 15 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'rv_single_agent_yolo12m_1_local' # Training summary name
+    summary_name: 'rv_early_fusion_yolo12m_1' # Training summary name
     saved_outf: 'runs/' # Output for the saved model

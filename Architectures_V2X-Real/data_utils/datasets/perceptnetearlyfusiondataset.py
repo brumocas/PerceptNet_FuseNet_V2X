@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 # Author: Bruno Costa <up202004966@fe.up.pt>
+
 """
-Dataset class for Full-Perspective-View (FPV) Single Agent
+Dataset class for PerceptNet-V2X Early Fusion
 """
 
 import random
@@ -12,25 +13,27 @@ from collections import OrderedDict
 
 import numpy as np
 import torch
+import open3d as o3d
 from torch.utils.data import DataLoader
 
+import data_utils.datasets
 from utils import box_utils
 from data_utils.datasets import basedataset
 from data_utils.post_processor.bev_postprocessor import BEVPostprocessor
-from data_utils.pre_processor.fpv_preprocessor import FPVPreprocessor
+from data_utils.pre_processor.perceptnet_preprocessor import PerceptNetPreprocessor
 from utils.pcd_utils import mask_points_by_range
 
 
-class FPVSingleAgentDataset(basedataset.BaseDataset):
+class PerceptNetEarlyFusionDataset(basedataset.BaseDataset):
     """
-    Dataset for Single Agent under Full-Perspective-View (FPV) projections ('height_max', 'height_std', 'front_positive', 'front_negative' or 'side_positive')
-    NOTE: Only using Gts from the ego vehicle 
+    Dataset for Early Fusion perception under Full-Perspective-View (FPV) projections ('height_max', 'height_std', 'front_positive', 'front_negative', 'side_positive' or 'side_negative')
     """
-    def __init__(self, params, train=True, visualize=False):
-        super(FPVSingleAgentDataset, self).__init__(params, train)
-        self.pre_processor = FPVPreprocessor(preprocess_params=params['preprocess'], train=train)
+    def __init__(self, params, train=True, visualize=False,):
+        super(PerceptNetEarlyFusionDataset, self).__init__(params, train)
+        self.pre_processor = PerceptNetPreprocessor(preprocess_params=params['preprocess'], train=train)
         self.post_processor = BEVPostprocessor(postprocessor_params=params['postprocess'], train=train)
         self.visualize_data = visualize
+        self.eval_single_agent = False  # Parameter to test Single Agent using all GTS
 
     def __getitem__(self, idx):
         base_data_dict = self.retrieve_base_data(idx)
@@ -57,11 +60,26 @@ class FPVSingleAgentDataset(basedataset.BaseDataset):
 
         # loop over all CAVs to process information
         for cav_id, selected_cav_base in base_data_dict.items():
-            if cav_id == ego_id:
-                # Get the ego vehicle's lidar data
-                selected_cav_processed = self.get_item_single_car(
-                    selected_cav_base,
-                    ego_lidar_pose)
+            # check if the cav is within the communication range with ego
+            distance = \
+                math.sqrt((selected_cav_base['params']['lidar_pose'][0] -
+                           ego_lidar_pose[0]) ** 2 + (
+                                  selected_cav_base['params'][
+                                      'lidar_pose'][1] - ego_lidar_pose[
+                                      1]) ** 2)
+            if distance > self.params['max_distance_to_ego']:
+                continue
+
+            selected_cav_processed = self.get_item_single_car(
+                selected_cav_base,
+                ego_lidar_pose)
+
+            if not self.eval_single_agent:
+                # all these lidar and object coordinates are projected to ego
+                projected_lidar_stack.append(
+                    selected_cav_processed['projected_lidar'])
+            elif cav_id == ego_id:
+                # all these lidar and object coordinates are projected to ego
                 projected_lidar_stack.append(
                     selected_cav_processed['projected_lidar'])
                 

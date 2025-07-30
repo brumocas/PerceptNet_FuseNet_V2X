@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Convert 3D lidar data to Full-Perspective-View (BEV) representation (Cartesian + Cylindrical)
+Convert 3D lidar data to BEV representation
 """
 
 import numpy as np
@@ -27,14 +27,14 @@ class BEVPreprocessor(BasePreprocessor):
 
     def process_pcd_projection(self, pcd_points):
         """
-        Creates a Full-Perspective-View (BEV) projection given the PCD
+        Creates a BEV projection given the PCD
         
         Parameters:
         - pcd_points: (N, 4) array of LiDAR points (x, y, z, intensity)
         
         Updates:
-        - self.input: (N, 6) array of BEV projections maps (height_mean_map, height_std_map, front_positive_map, front_negative_map, side_positive_map, side_negative_map)
-        - self.input_mask: (N, 6) array of BEV projections masks (height_mean_map, height_std_map, front_positive_map, front_negative_map, side_positive_map, side_negative_map)
+        - self.input: (N, 2) array of BEV projections maps (height_mean_map, height_std_map)
+        - self.input_mask: (N, 2) array of BEV projections masks (height_mean_map, height_std_map)
         """
 
         # Reset variables

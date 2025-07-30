@@ -11,4 +11,3 @@ runs_local/
 .venv_2/
 samples/
 *.png
-logs/

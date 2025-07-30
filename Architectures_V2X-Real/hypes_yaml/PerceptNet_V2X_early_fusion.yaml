@@ -1,17 +1,12 @@
-name: fpv_early_fusion
+name: perceptnet_early_fusion
+
 # V2X-Real Dataset
 root_dir: "../Datasets/V2X-Real/train"
 validate_dir: "../Datasets/V2X-Real/val"
 test_dir: "../Datasets/V2X-Real/test"
 
-# V2X-Real Dataset Server
-#root_dir: "/data/v2x/V2X-Real/train"
-#validate_dir: "/data/v2x/V2X-Real/val"
-#test_dir: "/data/v2x/V2X-Real/test"
-
 # Dataset mode
 dataset_mode: 'vc'
-
 
 # yaml parser to use
 yaml_parser: "load_tpv_params" # Same as tpv_load_params
@@ -22,9 +17,9 @@ max_distance_to_ego: 50 # Default is 50m in V2X-Real
 
 # preprocess-related
 preprocess:
-  # options: FPVPreprocessor
+  # options: PerceptNetPreprocessor
   voxelize: True
-  core_method: 'FPVPreprocessor'
+  core_method: 'PerceptNetPreprocessor'
   args:
     width: &width 640 # Width of the inputs
     height: &height 640 # Height of the inputs 
@@ -75,5 +70,5 @@ model:
     lr: 1e-3 # Learning rate
     epochs: 30 # Training number of epochs
     threshold: 0.25 # Confidence threshold
-    summary_name: 'fpv_early_fusion_rt-detr_1_v2x-real' # Training summary name
+    summary_name: 'perceptnet_early_fusion_rt-detr_1_v2x-real' # Training summary name
     saved_outf: 'runs/' # Output for the saved model
