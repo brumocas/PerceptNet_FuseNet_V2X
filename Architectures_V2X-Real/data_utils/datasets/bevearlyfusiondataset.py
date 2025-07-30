@@ -2,7 +2,7 @@
 # Author: Bruno Costa <up202004966@fe.up.pt>
 
 """
-Dataset class for Full-Perspective-View (BEV) Early Fusion
+Dataset class for BEV Early Fusion
 """
 
 import random

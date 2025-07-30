@@ -41,10 +41,10 @@ class ReProjection(nn.Module):
         right_view_features = x_views_features[:, 3, ...] # shape: (B, W, H)
 
         if self.visualize:
-            self.view_map(input = x_views_features[:, 0, ...][0], name='Front')
-            self.view_map(input = x_views_features[:, 1, ...][0], name='Back')
-            self.view_map(input = x_views_features[:, 2, ...][0], name='Left')
-            self.view_map(input = x_views_features[:, 3, ...][0], name='Right')
+            self.view_map(input = x_views_features[:, 0, ...][0], name='Front', outf='outf/reprojection/front/')
+            self.view_map(input = x_views_features[:, 1, ...][0], name='Back',  outf='outf/reprojection/back/')
+            self.view_map(input = x_views_features[:, 2, ...][0], name='Left',  outf='outf/reprojection/left/')
+            self.view_map(input = x_views_features[:, 3, ...][0], name='Right', outf='outf/reprojection/right/')
 
         # Project each view to 3D
         points_3d = self.reconstruct_points_from_views_torch(front_view, front_view_features, back_view, back_view_features, left_view, left_view_features, right_view, right_view_features)
@@ -57,7 +57,7 @@ class ReProjection(nn.Module):
 
         # View computed        
         if self.visualize:
-            self.view_map(input = bev_normalized[0], name='BEV')
+            self.view_map(input = bev_normalized[0], name='BEV',  outf='outf/reprojection/bev/')
 
         return bev_normalized
 
@@ -349,7 +349,13 @@ class ReProjection(nn.Module):
 
         # Apply gradient and save
         input_normalized_gradient_map = self.apply_gradient_map(input_numpy)
-        filename = f'{outf}/{name}.png'
+        # Generate a unique filename if file exists
+        base_filename = os.path.join(outf, f'{name}.png')
+        filename = base_filename
+        idx = 1
+        while os.path.exists(filename):
+            filename = os.path.join(outf, f'{name}_{idx}.png')
+            idx += 1
         cv2.imwrite(filename, input_normalized_gradient_map)
 
 

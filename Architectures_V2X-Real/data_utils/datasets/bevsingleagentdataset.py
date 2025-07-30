@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 # Author: Bruno Costa <up202004966@fe.up.pt>
+
 """
-Dataset class for (BEV) Single Agent
+Dataset class for BEV Single Agent
 """
 
 import random

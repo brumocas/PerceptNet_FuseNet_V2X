@@ -1,0 +1,76 @@
+name: fusenet_single_agent
+
+# OPV2V Dataset
+root_dir: "../Datasets/OPV2V/train"
+validate_dir: "../Datasets/OPV2V/validate"
+#test_dir: "../Datasets/OPV2V/test"
+test_dir: "../Datasets/OPV2V/test_culver_city"
+
+# V2X-R Dataset
+#root_dir: "../Datasets/V2X-R/train"
+#validate_dir: "../Datasets/V2X-R/validate"
+#test_dir: "../Datasets/V2X-R/test"
+
+
+# OPV2V dataset: 'lidar'
+# V2X-R dataset: 'lidar', 'radar', 'lidar_fog', 'lidar_snow'
+modality: 'lidar'
+
+# yaml parser to use
+yaml_parser: "load_tpv_params" # Same as tpv_load_params
+
+
+# preprocess-related
+preprocess:
+  # options: FuseNetPreprocessor
+  core_method: 'FuseNetPreprocessor'
+  args:
+    width: &width 640 # Width of the inputs
+    height: &height 640 # Height of the inputs 
+  order: &order 'hwl' # hwl or lwh
+  cav_lidar_range: &cav_lidar [-140.8, -40, -3, 140.8, 40, 1] # lidar range for each individual cav.
+
+
+# postprocess-related
+postprocess:
+  # options: BEVPostprocessor
+  core_method: 'BEVPostprocessor'
+  args:
+    width: *width 
+    height: *height
+  cav_lidar_range: *cav_lidar
+  order: *order
+  max_num: 100 # maximum number of objects in a single frame. use this number to make sure different frames has the same dimension in the same batch
+
+
+# data augmentation-related
+data_augment:
+  - NAME: random_world_flip
+    ALONG_AXIS_LIST: [ 'x' ]
+
+  - NAME: random_world_rotation
+    #WORLD_ROT_ANGLE: [ -0.78539816, 0.78539816 ] # Angle in radians
+    WORLD_ROT_ANGLE: [ -3.14, 3.14] # Angle in radians
+
+  - NAME: random_world_scaling
+    #WORLD_SCALE_RANGE: [ 0.95, 1.05 ]
+    WORLD_SCALE_RANGE: [ 0.8, 1.2 ]
+
+
+# model params-related
+model:
+  # 'RT-DETR', 'Yolo12', 'Yolo11', 'Yolo12m' or 'Yolo11m'
+  #name: 'Yolo12m'
+  name: 'Yolo11m'
+  args:
+    num_classes: 1 # Model number of classes
+    num_channels: 1 # Input model number of channels
+    metric: 'map' # Eval metric used for training ('map' or 'loss')
+    seed: 1 # Random seed
+    batch_size: 1 # Batch size
+    num_workers: 8 # Dataloader number of workers
+    lr: 1e-3 # Learning rate
+    epochs: 15 # Training number of epochs
+    threshold: 0.25 # Confidence threshold
+    summary_name: 'fusenet_single_agent_yolo11m_1' # Training summary name
+    saved_outf: 'runs/' # Output for the saved model

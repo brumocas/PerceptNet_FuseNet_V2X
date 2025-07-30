@@ -7,4 +7,3 @@
 GT_RANGE = [-100, -40, -15, 100, 40, 15]
 # The communication range for cavs
 COM_RANGE = 50
-
