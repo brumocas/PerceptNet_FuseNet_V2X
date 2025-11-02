@@ -2,6 +2,8 @@
 
 This repository contains implementations of **PerceptNet-V2X** and **FuseNet-V2X**, two advanced models for collaborative perception in vehicle-to-everything (V2X) scenarios.
 
+<img src="image_1.gif" width="400"> | <img src="image_2.gif" width="400">
+
 ## Usage
 
 1. **Clone the repository:**
@@ -49,4 +51,17 @@ This repository contains implementations of **PerceptNet-V2X** and **FuseNet-V2X
 
 ## Citation
 
-If you use this code, please cite the corresponding papers.
+If you use this code, please cite the corresponding papers:
+
+```
+@ARTICLE{11214316,
+  author={Costa, Bruno Torres and Pereira, Celso and Maykol Pinto, Andry},
+  journal={IEEE Access}, 
+  title={PerceptNet-V2X: Perception Network for Vehicle to Everything Scenarios in Autonomous Driving}, 
+  year={2025},
+  volume={13},
+  number={},
+  pages={182645-182660},
+  keywords={Collaboration;Detectors;Three-dimensional displays;Point cloud compression;Computer architecture;Real-time systems;Accuracy;Autonomous vehicles;Robustness;Benchmark testing;Collaborative perception;autonomous driving;deep learning;information fusion;object detection},
+  doi={10.1109/ACCESS.2025.3624285}}
+```
