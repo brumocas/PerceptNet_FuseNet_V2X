@@ -2,7 +2,7 @@
 
 This repository contains implementations of **PerceptNet-V2X** and **FuseNet-V2X**, two advanced models for collaborative perception in vehicle-to-everything (V2X) scenarios.
 
-<img src="image_1.gif" width="400"> | <img src="image_2.gif" width="400">
+<img src="image_1.gif" width="400">  <img src="image_2.gif" width="400">
 
 ## Usage
 
