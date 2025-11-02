@@ -44,7 +44,7 @@ This repository contains implementations of **PerceptNet-V2X** and **FuseNet-V2X
 - **V2X-R:** [Download here](https://huggingface.co/datasets/hx24/V2X-R/tree/main)
 - **V2X-Real:** [Download here](https://mobility-lab.seas.ucla.edu/v2x-real/)
 
-## Pretrained Weights
+## Trained Weights
 
 - **OPV2V & V2X-R Weights:** [Google Drive Link](https://drive.google.com/drive/folders/1-02O9W1m0tmL8c68UAwmVB8KM7XKVIWk?usp=sharing)
 - **V2X-Real Weights:** [Google Drive Link](https://drive.google.com/drive/folders/1Z5aIspiTocHR1vpXUUjiUKfmA32MphAV?usp=sharing)
