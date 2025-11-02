@@ -1,3 +1,6 @@
+# -*- coding: utf-8 -*-
+# Author: Celso Pereira <celso.d.pereira@inesctec.pt>
+
 import math
 import torch.nn as nn
 import torch

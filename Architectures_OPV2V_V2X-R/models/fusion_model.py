@@ -1,3 +1,6 @@
+# -*- coding: utf-8 -*-
+# Author: Bruno Costa <up202004966@fe.up.pt>
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
