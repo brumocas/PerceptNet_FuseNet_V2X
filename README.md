@@ -65,3 +65,23 @@ If you use this code, please cite the corresponding papers:
   keywords={Collaboration;Detectors;Three-dimensional displays;Point cloud compression;Computer architecture;Real-time systems;Accuracy;Autonomous vehicles;Robustness;Benchmark testing;Collaborative perception;autonomous driving;deep learning;information fusion;object detection},
   doi={10.1109/ACCESS.2025.3624285}}
 ```
+
+```
+@InProceedings{10.1007/978-3-032-30156-7_13,
+author="Torres Costa, Bruno
+and Pereira, Celso
+and Pinto, Andry Maykol",
+editor="Pinto, V{\'i}tor H.
+and Lima, Jos{\'e}
+and Dias, Andr{\'e}
+and Ferre, Manuel",
+title="FuseNet-V2X:A Collaborative Perception Architecture for Autonomous Driving Scenarios",
+booktitle="ROBOT 2025: Advances in Robotics",
+year="2027",
+publisher="Springer Nature Switzerland",
+address="Cham",
+pages="176--191",
+abstract="Collaborative perception has emerged as a promising approach to address the limitations of single-agent sensing in autonomous driving (AD), particularly in scenarios involving occlusions and limited sensor range. This work presents FuseNet-V2X, a lightweight and real-time early collaboration framework for 2D object detection in vehicle-to-everything (V2X) settings. FuseNet-V2X employs a Bird's Eye View (BEV) representation to project 3D point clouds into compact 2D grids, facilitating efficient and spatially consistent feature fusion among Connected and Automated Vehicles (CAVs). The architecture is modular and designed for plug-and-play compatibility with modern 2D object detectors such as YOLO, offering both flexibility and practicality. Additionally, this work studies the impact of using BEV and Range View (RV) representations in early collaboration scenarios, providing insights into their respective advantages and trade-offs. Experimental results on the OPV2V dataset demonstrate that FuseNet-V2X achieves an Average Precision (AP) of 92.66{\%} at an Intersection over Union (IoU) threshold of 0.5, surpassing prior early fusion methods by nearly 4{\%}. Similarly, on the V2X-R dataset under standard LiDAR sensing conditions, FuseNet-V2X achieves 92.46{\%} AP@0.5, reflecting an approximate improvement of 3{\%} over existing approaches. Furthermore, FuseNet-V2X maintains real-time performance, with inference latency of 20.17 ms on a standard NVIDIA GeForce RTX 4050 Laptop GPU. These results indicate that FuseNet-V2X holds strong potential for scalable deployment in real-world AD systems. Code at: https://github.com/brumocas/PerceptNet{\_}FuseNet{\_}V2X.",
+isbn="978-3-032-30156-7"
+}
+```
